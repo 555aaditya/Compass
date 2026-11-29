@@ -98,7 +98,7 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
             (blocked if st == "do_not_claim" else missing).append(entry)
     from_alert = "Source: job alert email" in (description or "")
     # an alert email names no requirements: judge the title's skills, else stay neutral rather than penalise
-    skills_fit = num / den if den else (0.6 if from_alert else 0.4)
+    skills_fit = num / den if den else (0.6 if from_alert else 0.25)
 
     # projects and achievements
     job_terms = {r.term for r in reqs}
