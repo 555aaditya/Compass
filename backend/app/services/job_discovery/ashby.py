@@ -1,6 +1,6 @@
 import httpx
 
-from app.services.job_discovery.base import RawJob, get_json
+from app.services.job_discovery.base import RawJob, get_json, with_department
 from app.services.job_discovery.greenhouse import parse_dt
 
 
@@ -21,9 +21,11 @@ class AshbyAdapter:
                 source=self.name, external_id=j.get("id", ""), title=j.get("title", ""), company=company,
                 url=j.get("jobUrl", "") or j.get("applyUrl", ""),
                 location="; ".join(x for x in [loc, *extra] if x),
-                description_html=j.get("descriptionHtml", ""), description_text=j.get("descriptionPlain", ""),
+                description_html=j.get("descriptionHtml", ""),
+                description_text=with_department(j.get("descriptionPlain", ""), j.get("department"), j.get("team")),
                 posted_at=parse_dt(j.get("publishedAt")),
-                remote_flag=True if j.get("isRemote") or j.get("workplaceType") == "Remote" else None,
+                # isRemote is also true for hybrid roles; only workplaceType says whether it is really remote
+                remote_flag=True if j.get("workplaceType") == "Remote" or (j.get("isRemote") and not j.get("workplaceType")) else None,
                 country=addr.get("addressCountry", "") or "",
             ))
         return out

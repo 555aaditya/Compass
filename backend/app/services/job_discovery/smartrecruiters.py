@@ -2,7 +2,7 @@ from datetime import datetime
 
 import httpx
 
-from app.services.job_discovery.base import RawJob, SourceError, get_json
+from app.services.job_discovery.base import RawJob, SourceError, get_json, with_department
 from app.services.job_discovery.greenhouse import parse_dt
 from app.services.job_discovery.text import html_to_text
 from app.services.job_matching import eligibility
@@ -44,6 +44,7 @@ class SmartRecruitersAdapter:
                 url = d.get("postingUrl") or d.get("applyUrl") or ""
             except SourceError:
                 url = ""
+            desc = with_department(desc, (it.get("department") or {}).get("label"), (it.get("function") or {}).get("label"))
             out.append(RawJob(source=self.name, external_id=it.get("id", ""), title=it.get("name", ""), company=company,
                               url=url or f"https://jobs.smartrecruiters.com/{board_token}/{it.get('id', '')}",
                               location=location, description_text=desc, posted_at=posted,
