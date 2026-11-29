@@ -123,7 +123,8 @@ def test_snapshot_has_a_source_column(client, jobs, db, tmp_path):
     import json
     rows = json.loads((tmp_path / "s" / "jobs.json").read_text())["jobs"]
     assert any(r["source"] == "Greenhouse" for r in rows)
-    assert "<th>Source</th>" in (tmp_path / "s" / "index.html").read_text()
+    html = (tmp_path / "s" / "index.html").read_text()
+    assert ">Source</th>" in html and "cache:\"no-store\"" in html
 
 
 def test_source_report_counts(db, jobs):
