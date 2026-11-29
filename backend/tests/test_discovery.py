@@ -393,3 +393,22 @@ def test_relisted_job_is_rejudged_under_current_rules(db, wiki):
     db.add(JobSource(job_id=j.id, source="lever", external_id="x1", url="https://l/x1")); db.commit()
     scan = run_scan(db, client=client)
     assert db.get(Job, j.id).eligibility == "rejected" and scan.source_results["Acme"].get("rejudged") == 1
+
+
+def test_every_scan_rechecks_stored_jobs_that_no_source_lists_again(db, wiki):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Company, Job
+    sync_wiki(db, wiki, set())
+    c = Company(name="Old", slug="old", ats="aggregator", board_token="", enabled=False); db.add(c); db.flush()
+    now = datetime.now(timezone.utc)
+    stale = Job(dedup_key="a", company_id=c.id, title="Software Development Engineer 3", title_norm="x", location="Noida",
+                apply_url="https://a", eligibility="uncertain", score=84, posted_at=now)
+    expired = Job(dedup_key="b", company_id=c.id, title="Software Engineer", title_norm="y", location="Pune",
+                  apply_url="https://b", description="fresher", eligibility="eligible", score=80, posted_at=now - timedelta(days=400))
+    good = Job(dedup_key="c", company_id=c.id, title="Software Engineer", title_norm="z", location="Pune",
+               apply_url="https://c", description="fresher", eligibility="eligible", score=80, posted_at=now)
+    db.add_all([stale, expired, good]); db.commit()
+    run_scan(db, client=transport({}))
+    assert db.get(Job, stale.id).eligibility == "rejected"      # newer level rule
+    assert db.get(Job, expired.id).eligibility == "rejected"    # past the freshness window
+    assert db.get(Job, good.id).eligibility == "eligible"       # untouched: the re-check never promotes or demotes good jobs
