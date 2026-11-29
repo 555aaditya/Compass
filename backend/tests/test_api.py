@@ -71,7 +71,7 @@ def test_settings_never_expose_secrets(client):
 def test_company_crud(client, db):
     assert client.post("/api/companies", json={"name": "Zed", "ats": "ashby", "board_token": "zed"}).status_code == 200
     assert client.post("/api/companies", json={"name": "Zed", "ats": "ashby"}).status_code == 409
-    assert client.post("/api/companies", json={"name": "Bad", "ats": "workday"}).status_code == 422
+    assert client.post("/api/companies", json={"name": "Bad", "ats": "taleo"}).status_code == 422
     cid = next(c["id"] for c in client.get("/api/companies").json() if c["name"] == "Zed")
     client.patch(f"/api/companies/{cid}", json={"enabled": False, "priority": 1})
     assert client.delete(f"/api/companies/{cid}").json() == {"deleted": True}
