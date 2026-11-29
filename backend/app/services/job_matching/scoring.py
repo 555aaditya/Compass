@@ -46,9 +46,11 @@ def role_relevance(title: str, prefs: Preferences) -> float:
 
 def experience_fit(e: Eligibility, prefs: Preferences) -> float:
     """How well the stated (or inferred) requirement fits, discounted when it was not actually stated."""
-    conf = {"stated": 1.0, "fresher": 1.0, "level": 0.9, "inferred": 0.65, "unknown": 0.5}[e.experience_basis]
+    conf = {"stated": 1.0, "fresher": 1.0, "level": 0.9, "inferred": 0.65, "alert": 0.75, "unknown": 0.5}[e.experience_basis]
     lo = e.experience_min
     if lo is None:
+        if e.experience_basis == "alert":
+            return 0.7
         return 0.5 if e.experience_basis == "unknown" else 0.6 * conf
     if lo <= 0:
         base = 1.0
@@ -94,7 +96,9 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
             matched.append(entry)
         else:
             (blocked if st == "do_not_claim" else missing).append(entry)
-    skills_fit = num / den if den else 0.4
+    from_alert = "Source: job alert email" in (description or "")
+    # an alert email names no requirements: judge the title's skills, else stay neutral rather than penalise
+    skills_fit = num / den if den else (0.6 if from_alert else 0.4)
 
     # projects and achievements
     job_terms = {r.term for r in reqs}
@@ -144,6 +148,8 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
         why.append("Relevant work: " + ", ".join(p["name"].split(" (")[0] for _, p, _ in top))
     if elig.is_fresher_friendly:
         why.append("Open to freshers / early-career")
+    if from_alert:
+        why.append("From one of your saved job alerts (scored on title, company and location)")
     weaknesses = [f"No evidence for required skill: {m['term']}" for m in missing if m["priority"] == "required"]
     weaknesses += [f"{b['term']} is required but is on your do-not-claim list" for b in blocked if b["priority"] == "required"]
     weaknesses += [f"Requires {a}, which is on your avoid list" for a in avoided]
@@ -166,6 +172,7 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
                                          "preferred_min": elig.preferred_experience,
                                          "fresher_friendly": elig.is_fresher_friendly},
             "location_compatibility": {"status": elig.location_ok, "work_mode": elig.work_mode},
+            "from_alert": from_alert, "role_match": role_relevance(title, prefs) >= 0.85,
             "why_matches": why, "weaknesses": weaknesses, "recommended_emphasis": emphasis,
         },
     }

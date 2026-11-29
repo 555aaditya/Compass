@@ -37,7 +37,7 @@ class Experience:
     min_required: float | None = None
     max_required: float | None = None
     preferred_min: float | None = None
-    basis: str = "unknown"          # stated | fresher | level | inferred | unknown
+    basis: str = "unknown"          # stated | fresher | level | inferred | alert | unknown
     evidence: list[str] = field(default_factory=list)
     fresher_friendly: bool = False
 
@@ -94,6 +94,8 @@ def parse(title: str, description: str) -> Experience:
     elif ENTRY_TITLE.search(title):
         ex.min_required, ex.basis = 0.0, "level"
         ex.evidence.append(f"entry-level cue in title: {title}")
+    elif "Source: job alert email" in description:
+        ex.basis = "alert"         # from a saved search you set up; the email carries no requirements
     elif has_requirements_section(description):
         ex.basis = "inferred"      # a requirements list exists and names no years
         ex.evidence.append("requirements list names no years of experience")
