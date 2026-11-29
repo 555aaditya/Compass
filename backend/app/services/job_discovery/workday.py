@@ -33,7 +33,8 @@ class WorkdayAdapter:
     PAGE, MAX = 20, 400
 
     def __init__(self) -> None:
-        self.pause, self.max_details, self.max_seconds = 10.0, 40, 600.0
+        self.pause, self.max_details, self.max_seconds = 10.0, 40, 720.0
+        self.cooldown, self.max_cooldowns = 75.0, 4   # on HTTP 429: wait this long, retry; give up after this many
         self.stored_ids: set[str] = set()     # jobs already in the database for this company (set by the scan)
         self.seen_ids: set[str] = set()       # every posting already judged, accepted or not (set by the scan)
         self.processed_ids: set[str] = set()  # filled by fetch(): postings whose details were read this run
@@ -42,15 +43,26 @@ class WorkdayAdapter:
     def _wait(self) -> None:
         time.sleep(self.pause)
 
+    def _call(self, fn):
+        """Run a request; on a rate limit wait out the cooldown and retry. After too many cooldowns raise SourceError."""
+        while True:
+            try:
+                return fn()
+            except SourceError as exc:
+                if "429" not in str(exc) or self._cooldowns >= self.max_cooldowns:
+                    raise
+                self._cooldowns += 1
+                time.sleep(self.cooldown)
+
     def fetch(self, company: str, board_token: str, client: httpx.Client) -> list[RawJob]:
         from app.services.job_matching import eligibility
         from app.services.job_matching.preferences import Preferences
-        self.partial, self.processed_ids = False, set()
+        self.partial, self.processed_ids, self._cooldowns = False, set(), 0
         started = time.monotonic()
         host, tenant, site = (board_token.split("|") + ["", ""])[:3]
         root = f"https://{host}/wday/cxs/{tenant}/{site}"
         prefs, now = Preferences(), datetime.now(timezone.utc)
-        post = lambda body: post_json(client, f"{root}/jobs", body, attempts=2, backoff=30.0)  # noqa: E731
+        post = lambda body: self._call(lambda: post_json(client, f"{root}/jobs", body, attempts=1))  # noqa: E731
 
         postings: list[dict] = []
         try:
@@ -94,7 +106,7 @@ class WorkdayAdapter:
             desc, url, country = "", base_url, ""
             try:
                 self._wait()
-                info = get_json(client, f"{root}{p['externalPath']}", attempts=1).get("jobPostingInfo", {})
+                info = self._call(lambda: get_json(client, f"{root}{p['externalPath']}", attempts=1)).get("jobPostingInfo", {})
                 desc = html_to_text(info.get("jobDescription", ""))
                 url = info.get("externalUrl") or url
                 location = info.get("location") or location
