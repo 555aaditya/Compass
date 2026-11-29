@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from app.services.job_discovery.base import RawJob, SourceError, get_json, post_json
+from app.services.job_discovery.base import BotChallengeError, RawJob, SourceError, get_json, post_json
 from app.services.job_discovery.text import html_to_text
 
 
@@ -50,6 +50,8 @@ class WorkdayAdapter:
                 result = fn()
                 self._answered = True
                 return result
+            except BotChallengeError:
+                raise
             except SourceError as exc:
                 # Only wait and retry once Workday has answered us this run (a refilling burst limit). A refusal on the
                 # very first request means this address is throttled right now, so give up at once.
@@ -89,6 +91,8 @@ class WorkdayAdapter:
                 offset += self.PAGE
                 if len(page) < self.PAGE or offset >= d.get("total", 0):
                     break
+        except BotChallengeError:
+            raise
         except SourceError:
             if not postings:
                 raise                      # nothing at all: report the source as failed
@@ -124,6 +128,8 @@ class WorkdayAdapter:
                     country = info["country"].get("descriptor", "")
                 details += 1
                 self.processed_ids.add(pid)
+            except BotChallengeError:
+                raise
             except SourceError:
                 self.partial = True        # throttled: stop asking, resume next scan
                 continue
