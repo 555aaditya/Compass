@@ -45,8 +45,12 @@ def seed_companies(db: Session) -> int:
     for name, ats, token, region, prio, enabled in rows:
         if name in have:
             c = have[name]
-            if enabled and (c.ats == "manual" or (c.last_ok_at is None and (c.ats, c.board_token) != (ats, token))):
-                c.ats, c.board_token, c.enabled, c.region = ats, token, True, region  # newly supported board
+            if enabled:
+                # the curated list is the source of truth for where a company's board is and how important it is
+                moved = (c.ats, c.board_token) != (ats, token)
+                if c.ats == "manual" or (moved and (c.last_ok_at is None or (c.last_error or "").startswith("disabled after"))):
+                    c.enabled = True
+                c.ats, c.board_token, c.region, c.priority = ats, token, region, prio
             continue
         db.add(Company(name=name, slug=slugify(name), ats=ats, board_token=token, region=region,
                        priority=prio, enabled=enabled))
