@@ -17,6 +17,7 @@ from app.services.candidate_profile.sync import export_profile
 from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
 from app.services.job_discovery.base import BotChallengeError, SourceError, make_client
 from app.services.job_discovery.store import canonical_company
+from app.services.job_discovery.store import slugify
 from app.services.job_discovery.registry import ADAPTERS
 from app.services.job_discovery.store import upsert_job
 from app.services.job_matching import eligibility as elig_mod
