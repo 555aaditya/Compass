@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sync", help="sync the Quant-Journal wiki into the candidate profile")
     sub.add_parser("scan", help="scan sources, score jobs, prepare resumes, notify")
+    sub.add_parser("sources", help="how well each source performs (kept, relevant, alertable, found nowhere else)")
     dp = sub.add_parser("discover", help="find more public job boards for companies (YC hiring list + config/company_names.txt)")
     dp.add_argument("--limit", type=int)
     sp = sub.add_parser("snapshot", help="write a read-only static jobs page")
@@ -56,6 +57,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"status": r.status, "pages": r.pages_seen, "added": r.added, "modified": r.modified,
                               "deleted": r.deleted, "warnings": r.warnings, "error": r.error}, indent=2))
         return 0 if r.status == "ok" else 1
+    if a.cmd == "sources":
+        from app.services.job_discovery.report import format_report, source_report
+        with SessionLocal() as db:
+            print(format_report(source_report(db, load_preferences(db))))
+        return 0
     if a.cmd == "discover":
         from app.core.config import REPO_ROOT
         from app.services.job_discovery.discover import discover
@@ -69,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "scan":
         pipeline.run_scan_pipeline(s)
+        from app.services.job_discovery.report import format_report, source_report
+        with SessionLocal() as db:
+            print("Source report (active jobs):\n" + format_report(source_report(db, load_preferences(db))))
         a.cmd, a.min_score, a.limit = "jobs", 0, 20
     with SessionLocal() as db:
         if a.cmd == "jobs":
