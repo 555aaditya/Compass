@@ -145,9 +145,14 @@ def test_jooble_careerjet_jsearch():
         {"id": 7, "title": "Backend Developer", "company": "Globex", "link": "https://jooble/7", "location": "Pune",
          "snippet": "0-2 years", "updated": RECENT[:19]}]}}))
     assert j[0].company == "Globex" and j[0].posted_at is not None
-    cj = ready(CareerjetAdapter(), careerjet_affid="a").fetch("C", "", client_for({"careerjet": {"type": "JOBS", "pages": 1, "jobs": [
-        {"title": "SDE", "company": "Initech", "url": "https://cj/1", "locations": "Hyderabad", "description": "Java",
-         "date": "Sat, 28 Nov 2026 10:00:00 GMT"}]}}))
+    seen = {}
+    def cj_handler(req):
+        seen["referer"] = req.headers.get("referer")
+        return httpx.Response(200, json={"type": "JOBS", "pages": 1, "jobs": [
+            {"title": "SDE", "company": "Initech", "url": "https://cj/1", "locations": "Hyderabad", "description": "Java",
+             "date": "Sat, 28 Nov 2026 10:00:00 GMT"}]})
+    cj = ready(CareerjetAdapter(), careerjet_affid="a").fetch("C", "", httpx.Client(transport=httpx.MockTransport(cj_handler)))
+    assert seen["referer"]                                                # Careerjet refuses calls without a Referer
     assert cj[0].title == "SDE" and cj[0].posted_at.year == 2026
     js = ready(JSearchAdapter(), jsearch_api_key="r").fetch("G", "", client_for({"jsearch": {"data": [
         {"job_id": "g1", "job_title": "Software Engineer", "employer_name": "Hooli", "job_apply_link": "https://hooli/1",
