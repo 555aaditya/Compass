@@ -56,10 +56,16 @@ company, with retry and backoff. Telegram is free. Gmail SMTP is free within Goo
 terms; nothing here requires a paid plan. Deployment: a small VPS or your laptop with the scheduler; a GitHub Actions
 cron running `scripts/resume.py scan` also works but needs the database persisted (artifact or repo branch).
 
+## Finding more companies
+`python3 scripts/resume.py discover` tries every Y Combinator company that hires remotely or in India, plus the names in
+`config/company_names.txt` (add your own, `Name` or `Name|https://website`), as board names on Greenhouse, Lever and Ashby.
+Boards with at least one India or remote-friendly posting are written to `config/boards.json` and scanned from then on.
+It takes about 10 minutes because it is throttled. Re-run it whenever you add names.
+
 ## Workday companies
 Workday rate-limits, so those boards are scanned slowly and incrementally: one request at a time with a pause
 (`WORKDAY_PAUSE_SECONDS`, default 10), at most `WORKDAY_MAX_DETAILS` (default 40) job-detail requests per company per
-scan, and jobs already stored or already judged are not requested again. If Workday answers HTTP 429 the scan stops for
+scan, `WORKDAY_TOTAL_MINUTES` (default 30; 70 in Actions) shared between all Workday companies, and jobs already stored or already judged are not requested again. If Workday answers HTTP 429 the scan stops for
 that company and the next scan continues, so the first few scans fill in gradually and later ones are quick. Add a
 company in Settings with source `workday` and token `host|tenant|site`
 (from its careers URL `https://<tenant>.wd5.myworkdayjobs.com/<site>`).
