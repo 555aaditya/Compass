@@ -16,6 +16,13 @@ class Preferences:
     freshness_days: int = 14
     min_match_score: int = 70
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
+    # skills (names as in vocab.py or config/skills.yml)
+    declared_skills: list = field(default_factory=list)  # skills you have that the wiki lacks: MATCHING only, never put on a resume
+    target_skills: list = field(default_factory=list)    # if set, a job naming none of these is capped at 'low'
+    avoid_skills: list = field(default_factory=list)     # a job that requires one of these loses 10 points each
+    min_experience_years: float = 0.0                    # ignore roles that ask for less (e.g. 0 keeps all)
+    include_internships: bool = False
+    max_jobs_per_company: int = 6   # alerts and the public page, so one big board cannot fill the list
     allow_unpaid: bool = False
     allow_relocation_outside_india: bool = False
     include_uncertain: bool = True   # keep uncertain jobs visible (flagged), never notify on them
@@ -29,6 +36,21 @@ class Preferences:
     ])
     notification_channels: dict = field(default_factory=lambda: {"telegram": True, "email": False, "whatsapp": False})
     daily_notification_limit: int = 10
+
+    @classmethod
+    def from_yaml(cls, path) -> "Preferences":
+        """config/preferences.yml is the base; values saved in the dashboard override it key by key."""
+        from pathlib import Path
+
+        import yaml
+        p = Path(path)
+        raw = (yaml.safe_load(p.read_text()) or {}) if p.is_file() else {}
+        exp, sk = raw.get("experience") or {}, raw.get("skills") or {}
+        data = {"max_experience_years": exp.get("max_years"), "min_experience_years": exp.get("min_years"),
+                "declared_skills": sk.get("declared"), "target_skills": sk.get("target"), "avoid_skills": sk.get("avoid"),
+                "freshness_days": raw.get("freshness_days"), "min_match_score": raw.get("min_match_score"),
+                "include_internships": raw.get("include_internships"), "max_jobs_per_company": raw.get("max_jobs_per_company")}
+        return cls.from_dict({k: v for k, v in data.items() if v is not None})
 
     @classmethod
     def from_dict(cls, data: dict | None) -> "Preferences":

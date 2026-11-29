@@ -26,21 +26,33 @@ _TERMS = [
     ("TensorFlow", "library", r"tensorflow"), ("scikit-learn", "library", r"scikit[\s-]?learn|sklearn"),
     ("Machine Learning", "concept", r"machine learning|\bml\b|deep learning"),
     ("LLMs", "concept", r"\bllms?\b|large language models?|generative ai|genai|\bgpt\b|\brag\b"),
-    ("AWS", "cloud", r"\baws\b|amazon web services|\bec2\b|\bs3\b|\becs\b|lambda"), ("GCP", "cloud", r"\bgcp\b|google cloud"),
+    ("AWS", "cloud", r"\baws\b|amazon web services|\bec2\b|\bs3\b|\becs\b|\beks\b|aws lambda|cloudformation|redshift|kinesis|\bsqs\b|\bsns\b"), ("GCP", "cloud", r"\bgcp\b|google cloud"),
     ("Azure", "cloud", r"azure"), ("Docker", "devtool", r"docker|containers?"), ("Kubernetes", "devtool", r"kubernetes|\bk8s\b"),
     ("Terraform", "devtool", r"terraform|infrastructure as code|\biac\b"), ("CI/CD", "devtool", r"ci/?cd|github actions|jenkins|continuous (?:integration|delivery)"),
     ("Git", "devtool", r"\bgit\b|github|gitlab"), ("Linux", "devtool", r"linux|unix"),
     ("Data Structures & Algorithms", "cs", r"data structures?|algorithms?|\bdsa\b"),
-    ("System Design", "cs", r"system design|distributed systems?|scalab"), ("Operating Systems", "cs", r"operating systems?"),
+    ("System Design", "cs", r"system design|distributed systems?|scalable (?:systems?|services?|architectures?|applications?)|high[\s-]availability"), ("Operating Systems", "cs", r"operating systems?"),
     ("Computer Networks", "cs", r"networking|computer networks?|tcp"), ("Databases", "cs", r"\bdbms\b|relational databases?"),
     ("Testing", "concept", r"unit tests?|unit testing|\btdd\b|pytest|jest|integration tests?|test[\s-]driven"),
     ("OAuth / Auth", "concept", r"oauth|\boidc\b|\bsso\b|\bjwt\b|authentication|\brbac\b"),
-    ("Observability", "concept", r"observability|prometheus|grafana|datadog|monitoring"),
+    ("Observability", "concept", r"observability|prometheus|grafana|datadog|opentelemetry|splunk|new relic"),
     ("Concurrency", "cs", r"concurren|multi-?thread|async"),
-    ("Low latency", "cs", r"low[\s-]latency|high[\s-]performance"),
+    ("Low latency", "cs", r"low[\s-]latency|latency[\s-]sensitive|real[\s-]time systems?"),
     ("OOP", "cs", r"object[\s-]oriented|\boop\b|design patterns"),
     ("Agile", "concept", r"agile|scrum"),
+    ("NoSQL", "database", r"nosql|key[\s-]value stores?"), ("BigQuery", "data", r"bigquery"), ("Redshift", "data", r"redshift"),
+    ("Flink", "data", r"\bflink\b"), ("RabbitMQ", "data", r"rabbitmq|\bsqs\b|pub/?sub|message (?:queues?|brokers?)"),
+    ("Celery", "framework", r"celery"), ("Swift", "language", r"\bswift\b"), ("Android", "framework", r"android"),
+    ("iOS", "framework", r"\bios\b"), ("Flutter", "framework", r"flutter|react native"), ("PHP", "language", r"\bphp\b|laravel"),
+    ("Selenium", "devtool", r"selenium|playwright|cypress"), ("NLP", "concept", r"\bnlp\b|natural language processing"),
+    ("Computer Vision", "concept", r"computer vision|opencv|image processing"), ("Tableau", "devtool", r"tableau"),
+    ("Power BI", "devtool", r"power ?bi"), ("Ansible", "devtool", r"ansible|\bhelm\b|puppet|chef"),
+    ("Hibernate", "framework", r"hibernate|\bjpa\b|\bmaven\b|gradle"), ("Microservices", "concept", r"service[\s-]oriented|\bsoa\b"),
+    ("Security", "concept", r"application security|secure coding|owasp|vulnerabilit\w+|penetration testing"),
+    ("SQL Server", "database", r"sql server|mssql"), ("Oracle DB", "database", r"oracle (?:db|database)|pl/sql"),
+    ("Data Modeling", "data", r"data model(?:l)?ing|dimensional model\w*|star schema"),
 ]
+_TERMS_BASE = _TERMS
 TERMS = {name: (cat, re.compile(rf"(?<![\w+#]){pat}(?![\w#]|\+\+)" if name not in ("C++", "C#") else pat,
                                   re.I if name != "Go" else 0)) for name, cat, pat in _TERMS}
 CATEGORY = {name: cat for name, (cat, _) in TERMS.items()}
@@ -48,3 +60,24 @@ CATEGORY = {name: cat for name, (cat, _) in TERMS.items()}
 
 def find_terms(text: str) -> set[str]:
     return {name for name, (_, rx) in TERMS.items() if rx.search(text)}
+
+
+def load_extra(path) -> int:
+    """Add or extend terms from a user YAML file (config/skills.yml). Returns how many were loaded.
+
+    terms:
+      Svelte: {category: framework, patterns: ["svelte(?:kit)?"]}
+    """
+    from pathlib import Path
+
+    import yaml
+    p = Path(path)
+    if not p.is_file():
+        return 0
+    n = 0
+    for name, spec in ((yaml.safe_load(p.read_text()) or {}).get("terms") or {}).items():
+        pats = spec.get("patterns") or [re.escape(name.lower())]
+        TERMS[name] = (spec.get("category", "concept"), re.compile(rf"(?<![\w+#])(?:{'|'.join(pats)})(?![\w#])", re.I))
+        CATEGORY[name] = spec.get("category", "concept")
+        n += 1
+    return n

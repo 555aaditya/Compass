@@ -110,3 +110,10 @@ def test_email_and_whatsapp_configuration_gates():
         def send_message(self, m): sent["to"] = m["To"]
     EmailChannel(s, SMTP).send("s", "b")
     assert sent == {"login": "a@b.c", "to": "a@b.c"}
+
+
+def test_one_company_cannot_flood_alerts(db):
+    for s in (90, 89, 88, 87):
+        make_job(db, s)
+    prefs = Preferences(); prefs.max_jobs_per_company = 2; prefs.daily_notification_limit = 50
+    assert notify_new_matches(db, {"telegram": Fake()}, prefs) == 2

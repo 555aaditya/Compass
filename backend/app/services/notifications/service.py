@@ -48,7 +48,11 @@ def notify_new_matches(db: Session, channels: dict[str, Channel], prefs: Prefere
         Job.eligibility == "eligible", Job.active.is_(True), Job.score >= prefs.min_match_score,
         Job.status.in_(["discovered", "shortlisted", "resume_generated", "awaiting_approval"])
     ).order_by(Job.score.desc())).all()
+    per_company: dict[int, int] = {}
     for job in jobs:
+        if per_company.get(job.company_id, 0) >= prefs.max_jobs_per_company:
+            continue  # one employer cannot take over a run's alerts
+        sent_before = sent_total
         for name, ch in channels.items():
             if not prefs.notification_channels.get(name) or not ch.configured():
                 continue
@@ -75,4 +79,6 @@ def notify_new_matches(db: Session, channels: dict[str, Channel], prefs: Prefere
                     if attempt < retries:
                         sleep(2 ** attempt)
             db.commit()
+        if sent_total > sent_before:
+            per_company[job.company_id] = per_company.get(job.company_id, 0) + 1
     return sent_total

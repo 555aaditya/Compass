@@ -8,7 +8,7 @@ from app.services.job_matching.vocab import find_terms
 SKILL_CATEGORIES = {"programming_languages", "frameworks", "libraries", "databases", "cloud_and_devops",
                     "data_engineering", "computer_science_fundamentals"}
 LEVEL_TO_STATUS = {"deep": "demonstrated", "used": "practically_used", "touched": "familiar"}
-STATUS_RANK = {"demonstrated": 3, "practically_used": 2, "familiar": 1}
+STATUS_RANK = {"demonstrated": 4, "practically_used": 3, "declared": 2, "familiar": 1}
 
 
 @dataclass
@@ -31,6 +31,15 @@ class CandidateIndex:
         if term in self.terms:
             return self.terms[term].status
         return "do_not_claim" if term in self.disputed else "missing"
+
+    def add_declared(self, names: list[str]) -> None:
+        """Skills the candidate states in config/preferences.yml. They help matching only; they have no wiki
+        evidence, so the resume claim guard (which builds its own index) never treats them as supported."""
+        from app.services.job_matching.vocab import TERMS
+        for n in names:
+            term = next((t for t in TERMS if t.lower() == str(n).lower()), None)
+            if term and term not in self.terms:
+                self.terms[term] = TermEvidence("declared", [{"name": "declared in config/preferences.yml", "path": "config/preferences.yml", "url": ""}])
 
     @classmethod
     def from_profile(cls, profile: dict[str, list[dict]]) -> "CandidateIndex":

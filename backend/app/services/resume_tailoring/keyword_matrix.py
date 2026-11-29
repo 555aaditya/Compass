@@ -11,7 +11,7 @@ ACTIONS = {
     "missing": "do_not_claim",
     "do_not_claim": "do_not_claim",
 }
-LABEL = {"required": "Required skill", "preferred": "Preferred skill", "mentioned": "Mentioned in description"}
+LABEL = {"required": "Required skill", "responsibility": "Used in the role's responsibilities", "preferred": "Preferred skill", "mentioned": "Mentioned in description"}
 
 
 def build_matrix(reqs: list[Requirement], idx: CandidateIndex) -> list[dict]:
@@ -21,11 +21,11 @@ def build_matrix(reqs: list[Requirement], idx: CandidateIndex) -> list[dict]:
         ev = idx.terms[r.term].sources[:4] if r.term in idx.terms else []
         rows.append({
             "requirement": r.term, "category": r.category, "kind": LABEL[r.priority], "priority": r.priority,
-            "priority_rank": {"required": "High", "preferred": "Medium", "mentioned": "Low"}[r.priority],
+            "priority_rank": {"required": "High", "responsibility": "Medium", "preferred": "Medium", "mentioned": "Low"}[r.priority],
             "status": st if st != "missing" else "missing", "evidence": ev,
             "resume_action": ACTIONS[st],
             "note": "On the wiki's do-not-claim list" if st == "do_not_claim" else "",
         })
-    order = {"required": 0, "preferred": 1, "mentioned": 2}
+    order = {"required": 0, "responsibility": 1, "preferred": 2, "mentioned": 3}
     rows.sort(key=lambda x: (order[x["priority"]], x["requirement"]))
     return rows

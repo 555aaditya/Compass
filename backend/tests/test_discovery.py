@@ -172,3 +172,24 @@ def test_amazon_and_atlassian_adapters():
            "portalJobPost": {"portalUrl": "https://careers/5", "updatedDate": "2026-11-20 07:14 AM"}}]
     a = AtlassianAdapter().fetch("Atlassian", "", httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=at))))[0]
     assert a.remote_flag and a.url == "https://careers/5" and "India" in a.location
+
+
+def test_aggregator_jobs_get_their_own_employer_and_stay_off_the_public_page(db, wiki, tmp_path):
+    from app.models import Company, Job
+    from app.snapshot.export import export_snapshot
+    sync_wiki(db, wiki, {"projects/compass.md"})
+    seed_companies(db)
+    for c in db.scalars(select(Company)):
+        c.enabled = c.name == "Remotive (remote jobs)"
+    db.commit()
+    feed = {"jobs": [{"id": 7, "title": "Backend Engineer", "company_name": "Globex", "url": "https://remotive.com/j/7",
+                      "candidate_required_location": "Worldwide", "publication_date": RECENT[:19],
+                      "description": "<p>Python. Entry level welcome. 0-2 years of experience</p>"},
+                     {"id": 8, "title": "Backend Engineer", "company_name": "Initech", "url": "https://remotive.com/j/8",
+                      "candidate_required_location": "USA Only", "publication_date": RECENT[:19], "description": "Python"}]}
+    scan = run_scan(db, client=transport({"remotive.com/api": (200, feed)}))
+    assert scan.status == "ok"
+    j = db.scalar(select(Job).where(Job.title == "Backend Engineer"))
+    assert j.company.name == "Globex" and j.eligibility == "eligible" and j.work_mode == "remote"
+    assert db.scalar(select(Company).where(Company.name == "Globex")).enabled is False   # never scanned directly
+    assert export_snapshot(db, tmp_path / "s", min_score=0) == 0                          # Remotive's terms: not republished

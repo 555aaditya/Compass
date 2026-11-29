@@ -19,7 +19,10 @@ class AmazonAdapter:
                 "normalized_country_code[]": board_token or "IND", "result_limit": self.PAGE, "offset": offset, "sort": "recent"})
             jobs = data.get("jobs", [])
             for j in jobs:
-                desc = "\n\n".join(html_to_text(j.get(k) or "") for k in ("description", "basic_qualifications", "preferred_qualifications"))
+                parts = [("", "description"), ("Basic qualifications:", "basic_qualifications"),
+                         ("Preferred qualifications:", "preferred_qualifications")]
+                desc = "\n\n".join((h + "\n" if h else "") + html_to_text(j.get(k) or "") for h, k in parts
+                                    if (j.get(k) or "").strip())
                 try:
                     posted = datetime.strptime(j.get("posted_date", ""), "%B %d, %Y").replace(tzinfo=timezone.utc)
                 except ValueError:

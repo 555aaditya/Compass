@@ -9,9 +9,11 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Company, Job, JobSkill, ScanHistory
+from app.models import Company, Job, JobSkill, JobSource, ScanHistory
 from app.services.candidate_profile.sync import export_profile
+from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
 from app.services.job_discovery.base import SourceError, make_client
+from app.services.job_discovery.store import slugify
 from app.services.job_discovery.registry import ADAPTERS
 from app.services.job_discovery.store import upsert_job
 from app.services.job_matching import eligibility as elig_mod
@@ -49,6 +51,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
     client = client or make_client()
     prefs = load_preferences(db)
     idx = CandidateIndex.from_profile(export_profile(db))
+    idx.add_declared(prefs.declared_skills)
     now = datetime.now(timezone.utc)
     results: dict[str, dict] = {}
     try:
@@ -72,8 +75,9 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                 continue
             stat["fetched"] = len(raws)
             seen_ids: set[int] = set()
+            aggregated = adapter.name in AGGREGATOR_SOURCES
             for raw in raws:
-                if not raw.url or not raw.title:
+                if not raw.url or not raw.title or not raw.company:
                     continue  # missing required fields: never fabricate
                 e = elig_mod.evaluate(raw.title, raw.location, raw.description_text, raw.posted_at, prefs,
                                       remote_flag=raw.remote_flag, country=raw.country)
@@ -82,13 +86,23 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                     key = re.sub(r"\d+\+? years.*|\(.*|:.*", "", e.rejections[0]).strip() if e.rejections else "rejected"
                     stat["reasons"][key] = stat["reasons"].get(key, 0) + 1
                     continue
-                job, created = upsert_job(db, c, raw, now)
+                owner = c
+                if aggregated:  # the real employer is a disabled "aggregator" company row, so it is never scanned directly
+                    owner = db.scalar(select(Company).where(Company.name == raw.company))
+                    if owner is None:
+                        owner = Company(name=raw.company, slug=slugify(raw.company), ats="aggregator", board_token="",
+                                        enabled=False, priority=6)
+                        db.add(owner)
+                        db.flush()
+                job, created = upsert_job(db, owner, raw, now)
                 seen_ids.add(job.id)
                 evaluate_job(db, job, idx, prefs, raw.remote_flag, raw.country)
                 stat["kept"] += 1
                 stat["new"] += int(created)
             # postings that vanished from a successfully fetched board are expired
-            for job in db.scalars(select(Job).where(Job.company_id == c.id, Job.active.is_(True))):
+            stale_q = (select(Job).join(JobSource).where(JobSource.source == adapter.name, Job.active.is_(True))
+                       if aggregated else select(Job).where(Job.company_id == c.id, Job.active.is_(True)))
+            for job in db.scalars(stale_q):
                 if job.id not in seen_ids:
                     job.active = False
                     if job.status == "discovered":
