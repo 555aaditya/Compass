@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     workday_pause_seconds: float = 15.0   # pause between Workday requests (they rate-limit)
     scan_workers: int = 8                 # boards fetched in parallel (a shared per-host throttle keeps each host polite)
     workday_total_minutes: float = 30.0   # time budget for all Workday companies per scan, shared between them
+    workday_give_up_after: int = 3        # skip the remaining Workday companies after this many in a row are refused with 429
     workday_max_details: int = 40         # job-detail requests per Workday company per scan; the rest continue next scan
     job_scan_interval_hours: int = 12
     wiki_sync_interval_hours: int = 24

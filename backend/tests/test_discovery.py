@@ -313,3 +313,24 @@ def test_many_boards_fetched_in_parallel_all_processed(db, wiki):
               "categories": {"location": "Pune"}, "descriptionPlain": "Entry level. Python."}]
     scan = run_scan(db, client=transport({"api.lever.co": (200, lever)}))
     assert scan.status == "ok" and len(scan.source_results) == 12 and all(v["kept"] == 1 for v in scan.source_results.values())
+
+
+def test_workday_circuit_breaker_skips_the_rest_and_never_blocks_other_boards(db, wiki, monkeypatch):
+    slept = []
+    monkeypatch.setattr("time.sleep", lambda s: slept.append(s))
+    from app.models import Company
+    sync_wiki(db, wiki, set())
+    for i in range(6):
+        db.add(Company(name=f"WD{i}", slug=f"wd{i}", ats="workday", board_token=f"h{i}.wd5.myworkdayjobs.com|t{i}|Site",
+                       enabled=True, priority=3))
+    db.add(Company(name="Lever Co", slug="lever-co", ats="lever", board_token="lc", enabled=True, priority=2))
+    db.commit()
+    lever = [{"id": "a", "text": "Backend Engineer", "hostedUrl": "https://l/a", "createdAt": 1_900_000_000_000,
+              "categories": {"location": "Pune"}, "descriptionPlain": "Entry level. Python."}]
+    scan = run_scan(db, client=transport({"myworkdayjobs.com": (429, {}), "api.lever.co": (200, lever)}))
+    res = scan.source_results
+    assert res["Lever Co"]["kept"] == 1                                              # processed regardless of Workday
+    refused = [k for k, v in res.items() if k.startswith("WD") and v["error"]]
+    skipped = [k for k, v in res.items() if k.startswith("WD") and v.get("skipped")]
+    assert len(refused) == 3 and len(skipped) == 3                                   # gave up after 3 in a row
+    assert not any(x >= 60 for x in slept)                                           # no 75 s cooldowns on a first-request 429
