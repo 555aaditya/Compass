@@ -1,0 +1,192 @@
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.models import Company, Job, Notification
+from app.services.candidate_profile.sync import sync_wiki
+from app.services.job_discovery.mail_intake import JobMailAdapter, message_jobs, parse_alert_html
+from app.services.job_discovery.scan import run_scan
+from app.services.job_discovery.search_apis import AdzunaAdapter, CareerjetAdapter, JoobleAdapter, JSearchAdapter
+from app.services.job_discovery.store import canonical_company, company_key
+from app.services.job_matching.preferences import Preferences
+
+LINKEDIN_HTML = """<html><body><table>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/view/4012345678/?trackingId=abc&refId=x">Software Engineer I</a>
+  <p>Acme Labs · Bengaluru, Karnataka, India (Hybrid)</p><p>Actively recruiting</p><p>2 days ago</p></td></tr>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/view/4012345679/?trackingId=def"><img src="logo.png"></a>
+  <a href="https://www.linkedin.com/comm/jobs/view/4012345679/?trackingId=def">Backend Developer</a>
+  <p>Globex India</p><p>Pune, Maharashtra, India</p><p>Be an early applicant</p></td></tr>
+<tr><td><a href="https://www.linkedin.com/comm/jobs/search?keywords=x">See all jobs</a>
+  <a href="https://www.linkedin.com/settings/unsubscribe">Unsubscribe</a></td></tr>
+</table></body></html>"""
+
+NAUKRI_HTML = """<div><div class="job"><a href="https://www.naukri.com/job-listings-associate-software-engineer-initech-hyderabad-0-to-2-years-151124001234?src=alert">
+Associate Software Engineer</a><span>Initech</span><span>0-2 Yrs</span><span>Hyderabad</span></div></div>"""
+
+
+def mail(html: str, subject="Your job alert", mid="<m1@x>", when=None, plain=None) -> bytes:
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"], m["Message-ID"] = subject, "jobalerts-noreply@linkedin.com", "me@x", mid
+    m["Date"] = (when or datetime.now(timezone.utc)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    if plain is not None:
+        m.set_content(plain)
+    else:
+        m.set_content("html only")
+        m.add_alternative(html, subtype="html")
+    return bytes(m)
+
+
+def test_linkedin_alert_parsing_dedups_and_reads_company_and_location():
+    jobs = {j.job_id: j for j in parse_alert_html(LINKEDIN_HTML)}
+    assert set(jobs) == {"4012345678", "4012345679"}                     # search/unsubscribe links ignored, logo link merged
+    a, b = jobs["4012345678"], jobs["4012345679"]
+    assert (a.title, a.company) == ("Software Engineer I", "Acme Labs") and "Bengaluru" in a.location
+    assert a.url == "https://www.linkedin.com/jobs/view/4012345678"       # tracking stripped
+    assert (b.title, b.company, b.location) == ("Backend Developer", "Globex India", "Pune, Maharashtra, India")
+
+
+def test_naukri_and_plain_text_alerts():
+    j = parse_alert_html(NAUKRI_HTML)[0]
+    assert j.site == "naukri" and j.title == "Associate Software Engineer" and j.company == "Initech"
+    assert "0-2 Yrs" in j.snippet and j.url.startswith("https://www.naukri.com/job-listings-associate")
+    plain = "New job: Data Engineer\nWave Corp - Bengaluru\nhttps://wave.wd5.myworkdayjobs.com/External/job/Bengaluru/Data-Engineer_R123?src=mail\n"
+    _, when, jobs = message_jobs(mail("", plain=plain))
+    assert jobs and jobs[0].site == "workday" and when is not None
+
+
+class FakeIMAP:
+    def __init__(self, messages):
+        self.messages, self.readonly, self.logged_out = messages, None, False
+
+    def __call__(self, host, port):
+        return self
+
+    def login(self, u, p):
+        if p == "bad":
+            import imaplib
+            raise imaplib.IMAP4.error("auth failed")
+
+    def select(self, folder, readonly=False):
+        self.readonly = readonly
+        return "OK", [b"2"]
+
+    def search(self, charset, *criteria):
+        return "OK", [b" ".join(str(i + 1).encode() for i in range(len(self.messages)))]
+
+    def fetch(self, num, what):
+        return "OK", [(b"1 (RFC822)", self.messages[int(num) - 1])]
+
+    def logout(self):
+        self.logged_out = True
+
+
+def cfg(adapter, password="pw"):
+    adapter.cfg = {"imap_host": "imap.x", "imap_port": 993, "user": "u", "password": password, "folder": "INBOX", "days": 14}
+
+
+def test_mailbox_is_read_only_and_each_email_is_read_once():
+    box = FakeIMAP([mail(LINKEDIN_HTML, mid="<a@x>"), mail(NAUKRI_HTML, mid="<b@x>")])
+    a = JobMailAdapter(imap_factory=box); cfg(a)
+    jobs = a.fetch("Job alert emails", "", None)
+    assert box.readonly is True and box.logged_out
+    assert {j.external_id for j in jobs} == {"linkedin:4012345678", "linkedin:4012345679", "naukri:job-listings-associate-software-engineer-initech-hyderabad-0-to-2-years-151124001234"}
+    assert all("Source: job alert email" in j.description_text for j in jobs)
+    a2 = JobMailAdapter(imap_factory=box); cfg(a2); a2.seen = a.new_seen
+    assert a2.fetch("x", "", None) == []                                  # already-read emails are skipped
+
+
+def test_mailbox_unconfigured_or_bad_login():
+    a = JobMailAdapter(imap_factory=FakeIMAP([]))
+    assert a.fetch("x", "", None) == []                                   # no mailbox yet: quietly nothing
+    cfg(a, password="bad")
+    from app.services.job_discovery.base import SourceError
+    with pytest.raises(SourceError, match="mailbox"):
+        a.fetch("x", "", None)
+
+
+def client_for(routes):
+    def h(req):
+        for frag, body in routes.items():
+            if frag in str(req.url):
+                return httpx.Response(200, json=body)
+        return httpx.Response(404)
+    return httpx.Client(transport=httpx.MockTransport(h))
+
+
+def ready(adapter, **keys):
+    adapter.keys = keys
+    adapter.queries, adapter.budget, adapter.freshness_days = ["software engineer", "data engineer"], 3, 14
+    return adapter
+
+
+RECENT = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_adzuna_and_budget():
+    page = {"results": [{"id": "1", "title": "<strong>Software</strong> Engineer", "company": {"display_name": "Acme"},
+                         "location": {"display_name": "Bengaluru, Karnataka"}, "redirect_url": "https://adzuna/1",
+                         "description": "Python, fresher", "created": RECENT}] * 50}
+    calls = []
+    def h(req):
+        calls.append(str(req.url))
+        return httpx.Response(200, json=page)
+    a = ready(AdzunaAdapter(), adzuna_app_id="i", adzuna_app_key="k")
+    jobs = a.fetch("Adzuna", "", httpx.Client(transport=httpx.MockTransport(h)))
+    assert len(calls) == 3 and "/jobs/in/search/1" in calls[0] and "max_days_old=14" in calls[0]   # budget of 3 requests
+    assert jobs[0].title == "Software Engineer" and jobs[0].company == "Acme"
+    assert AdzunaAdapter().fetch("Adzuna", "", None) == []               # no key: skipped
+
+
+def test_jooble_careerjet_jsearch():
+    j = ready(JoobleAdapter(), jooble_api_key="k").fetch("J", "", client_for({"jooble.org/api/k": {"totalCount": 1, "jobs": [
+        {"id": 7, "title": "Backend Developer", "company": "Globex", "link": "https://jooble/7", "location": "Pune",
+         "snippet": "0-2 years", "updated": RECENT[:19]}]}}))
+    assert j[0].company == "Globex" and j[0].posted_at is not None
+    cj = ready(CareerjetAdapter(), careerjet_affid="a").fetch("C", "", client_for({"careerjet": {"type": "JOBS", "pages": 1, "jobs": [
+        {"title": "SDE", "company": "Initech", "url": "https://cj/1", "locations": "Hyderabad", "description": "Java",
+         "date": "Sat, 28 Nov 2026 10:00:00 GMT"}]}}))
+    assert cj[0].title == "SDE" and cj[0].posted_at.year == 2026
+    js = ready(JSearchAdapter(), jsearch_api_key="r").fetch("G", "", client_for({"jsearch": {"data": [
+        {"job_id": "g1", "job_title": "Software Engineer", "employer_name": "Hooli", "job_apply_link": "https://hooli/1",
+         "job_city": "Bengaluru", "job_country": "IN", "job_description": "Build APIs in Python",
+         "job_required_experience": {"no_experience_required": True}, "job_posted_at_datetime_utc": RECENT}]}}))
+    assert js[0].company == "Hooli" and "Freshers welcome" in js[0].description_text
+
+
+def test_company_names_from_feeds_match_tracked_companies(db):
+    db.add(Company(name="Amazon", slug="amazon", ats="amazon", board_token="IND")); db.commit()
+    assert company_key("Amazon Development Centre (India) Pvt. Ltd.") == company_key("Amazon")
+    assert canonical_company(db, "Amazon Development Centre (India) Pvt. Ltd.").name == "Amazon"
+    new = canonical_company(db, "Brand New Startup")
+    assert new.ats == "aggregator" and new.enabled is False
+
+
+def test_alert_jobs_flow_through_scan_and_notify(db, wiki, monkeypatch):
+    from app.services.notifications.service import notify_new_matches
+    from app.services.job_discovery import registry
+    sync_wiki(db, wiki, set())
+    db.add(Company(name="Job alert emails", slug="job-alert-emails", ats="jobmail", board_token="", enabled=True, priority=1))
+    db.commit()
+    box = FakeIMAP([mail(LINKEDIN_HTML, mid="<a@x>")])
+    def load(self, db_, settings, prefs):
+        cfg(self); self.imap_factory = box; self.seen = set()
+    monkeypatch.setattr(JobMailAdapter, "load_state", load)
+    scan = run_scan(db, client=client_for({}))
+    assert scan.source_results["Job alert emails"]["kept"] == 2
+    j = db.scalar(select(Job).where(Job.title == "Software Engineer I"))
+    assert j.company.name == "Acme Labs" and j.eligibility == "eligible" and j.analysis["from_alert"]
+    assert j.analysis["experience_compatibility"]["basis"] == "level"            # "Engineer I" in the title
+    b = db.scalar(select(Job).where(Job.title == "Backend Developer"))
+    assert b.analysis["experience_compatibility"]["basis"] == "alert" and b.eligibility == "eligible"  # not "uncertain"
+    sent = []
+    class Tg:
+        name = "telegram"
+        def configured(self): return True
+        def send(self, s, b): sent.append(s)
+    assert notify_new_matches(db, {"telegram": Tg()}, Preferences()) == 2      # your saved alerts' role matches are sent
+    # an alert job is not expired just because the next scan's emails do not mention it
+    scan2 = run_scan(db, client=client_for({}))
+    assert db.scalar(select(Job).where(Job.title == "Software Engineer I")).active
