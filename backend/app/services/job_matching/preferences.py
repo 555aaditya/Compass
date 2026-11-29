@@ -24,7 +24,8 @@ class Preferences:
     include_internships: bool = False
     max_jobs_per_company: int = 6   # alerts and the public page, so one big board cannot fill the list
     allow_unpaid: bool = False
-    allow_relocation_outside_india: bool = False
+    allow_relocation_outside_india: bool = False   # relocation mode: roles abroad that offer relocation or visa support
+    relocation_countries: list = field(default_factory=list)   # empty = any country
     include_uncertain: bool = True   # keep uncertain jobs visible (flagged), never notify on them
     india_locations: list = field(default_factory=lambda: list(INDIA_CITIES))
     target_roles: list = field(default_factory=lambda: [
@@ -68,7 +69,9 @@ class Preferences:
                 "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company"),
                 "target_roles": [r.lower() for r in ro["target"]] if ro.get("target") else None,
                 "allow_titles": ro.get("allow_titles"), "avoid_titles": ro.get("avoid_titles"),
-                "deprioritize_companies": raw.get("deprioritize_companies")}
+                "deprioritize_companies": raw.get("deprioritize_companies"),
+                "allow_relocation_outside_india": (raw.get("relocation") or {}).get("enabled"),
+                "relocation_countries": (raw.get("relocation") or {}).get("countries")}
         return cls.from_dict({k: v for k, v in data.items() if v is not None})
 
     @classmethod

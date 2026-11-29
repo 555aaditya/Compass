@@ -30,7 +30,7 @@ NON_SWE2_RE = re.compile(
     r"developer (?:relations|advocate|evangelist)|devrel|demo engineer\w*|technical writer|solutions? (?:engineer|architect)|"
     r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager|"
     r"creative|developer (?:engagement|community)|optical|silicon|\bsoc\b|design verification|validation engineer|"
-    r"controls (?:engineer|deployment)|ict design|administrator|hiring for|jobs in|walk[\s-]?in|"
+    r"controls (?:engineer|deployment)|ict design|manufacturing|pcba|administrator|hiring for|jobs in|walk[\s-]?in|"
     r"dceo|wireless|network development|\brf\b|asic|fpga|vlsi|pcb|community (?:manager|engineer)|clinical|genomics?|biolog\w*|chemist\w*)\b", re.I)
 CONTRACT_RE = re.compile(r"\b(part[\s-]?time|contract(?:or|ual)?|freelanc\w*|temporary|temp\b|fixed[\s-]term|gig)\b", re.I)
 DEPARTMENT_RE = re.compile(r"^Department:\s*(.+)$", re.M)
@@ -42,6 +42,23 @@ NON_TECH_DEPT = re.compile(r"\b(marketing|sales|finance|financial|accounting|tax
 TECH_DEPT = re.compile(r"\b(engineering|technology|software|data|it|security|platform|infrastructure|research|ai|ml|"
                        r"machine learning|developer|devops|sre|cloud|product development|r&d|tech)\b", re.I)
 INTERN_RE = re.compile(r"\b(intern|internship|apprentice)\b", re.I)
+# relocation mode: a role abroad counts only when the employer offers to move you or sponsor your visa
+RELOCATION_OFFER_RE = re.compile(
+    r"relocation (?:support|assistance|package|bonus|benefits?|allowance|is (?:provided|offered|available|supported)|provided|offered|available)|"
+    r"(?:we|we'll|we will|company will)\s+(?:help|assist|support|cover|pay)[^.\n]{0,80}(?:relocat|get you there|move|visa|housing)|"
+    r"(?:help|support|assist)(?:ing)? (?:you )?(?:with )?(?:your )?relocat\w*|"
+    r"visa sponsorship (?:is )?(?:available|provided|offered|possible)|(?:we|will) sponsor (?:your |a |the )?(?:work )?visa|"
+    r"(?:offer|provide|including|includes|with) (?:full |a )?(?:visa (?:and|&) )?relocation|sponsorship (?:is )?available", re.I)
+NO_RELOCATION_RE = re.compile(
+    r"(?:no|not|without|unable to (?:provide|offer)|cannot (?:provide|offer)|do(?:es)? not (?:provide|offer))\s+(?:\w+\s+){0,3}"
+    r"(?:relocation|visa sponsorship|sponsor(?:ship)?)|must (?:already )?(?:be authori[sz]ed|have (?:the )?(?:right|authori[sz]ation) to work)|"
+    r"without (?:the need for )?(?:visa )?sponsorship|not (?:able|eligible) to sponsor", re.I)
+
+
+def relocation_offered(description: str) -> bool:
+    return bool(RELOCATION_OFFER_RE.search(description or "")) and not NO_RELOCATION_RE.search(description or "")
+
+
 UNPAID_RE = re.compile(r"\b(unpaid|volunteer|no stipend|without (?:pay|compensation))\b", re.I)
 FOREIGN_RE = re.compile(
     r"\b(united states|usa|us|u\.s|u\.k|us only|us-based|canada|united kingdom|uk|london|germany|berlin|france|paris|"
@@ -74,7 +91,7 @@ class Eligibility:
     experience_basis: str = "unknown"  # stated | fresher | level | inferred | unknown
     experience_evidence: list[str] = field(default_factory=list)
     preferred_experience: float | None = None
-    location_ok: str = "uncertain"  # yes | uncertain | no
+    location_ok: str = "uncertain"  # yes | abroad (relocation mode) | uncertain | no
     is_fresher_friendly: bool = False
 
     def reject(self, why: str) -> None:
@@ -131,6 +148,13 @@ def check_location(location: str, description: str, mode: str, prefs: Preference
     return "no", f"Location outside India: '{location}'"
 
 
+def _country_allowed(location: str, country: str, prefs: Preferences) -> bool:
+    if not prefs.relocation_countries:
+        return True
+    blob = f"{location} {country}".lower()
+    return any(c.lower() in blob for c in prefs.relocation_countries)
+
+
 def evaluate(title: str, location: str, description: str, posted_at: datetime | None, prefs: Preferences,
              remote_flag: bool | None = None, country: str = "", now: datetime | None = None) -> Eligibility:
     now = now or datetime.now(timezone.utc)
@@ -160,7 +184,8 @@ def evaluate(title: str, location: str, description: str, posted_at: datetime | 
     dept = DEPARTMENT_RE.search(description[:400])
     if dept and NON_TECH_DEPT.search(dept.group(1)) and not TECH_DEPT.search(dept.group(1)) and not allowed:
         e.reject(f"Department is not engineering: {dept.group(1).strip()[:60]}")
-    if re.search(r"\(([^)]*)\)", title) and FOREIGN_RE.search(" ".join(re.findall(r"\(([^)]*)\)", title))):
+    abroad_ok = prefs.allow_relocation_outside_india and relocation_offered(description)
+    if re.search(r"\(([^)]*)\)", title) and FOREIGN_RE.search(" ".join(re.findall(r"\(([^)]*)\)", title))) and not abroad_ok:
         e.reject("Title names a city or country outside India")
     if INTERN_RE.search(title) and not prefs.include_internships:
         e.reject("Internship (enable in Settings to include)")
@@ -187,6 +212,12 @@ def evaluate(title: str, location: str, description: str, posted_at: datetime | 
     # location
     e.work_mode = detect_work_mode(location, description, remote_flag)
     e.location_ok, why = check_location(location, description, e.work_mode, prefs, country)
+    if e.location_ok == "no" and abroad_ok and e.work_mode != "remote" and _country_allowed(location, country, prefs):
+        e.location_ok = "abroad"   # relocation mode: a role abroad whose posting offers relocation or visa sponsorship
+    if e.location_ok == "abroad" and e.experience_basis not in ("stated", "fresher", "level"):
+        # moving countries is only worth it for a role that clearly hires juniors; company-wide "we offer relocation"
+        # boilerplate on roles with no stated level would otherwise flood the list
+        e.reject("Abroad role without a stated junior-friendly requirement")
     if e.location_ok == "no":
         e.reject(why)
     elif e.location_ok == "uncertain":
