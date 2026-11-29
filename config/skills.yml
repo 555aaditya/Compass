@@ -2,6 +2,45 @@
 # Add a term here when a posting names a technology the built-in list (backend/app/services/job_matching/vocab.py) misses.
 # category: language | framework | library | database | cloud | devtool | data | cs | concept
 # patterns: regexes, matched case-insensitively on word boundaries (optional; defaults to the term itself)
-terms: {}
-#  Svelte: { category: framework, patterns: ["svelte(?:kit)?"] }
-#  Bazel:  { category: devtool }
+terms:
+  # --- AI / agents (LM, Auto, Svetra, Census in the wiki) ---
+  MCP:                { category: concept,   patterns: ["mcp", "model context protocol"] }
+  Claude / Anthropic: { category: library,   patterns: ["claude", "anthropic"] }
+  OpenAI API:         { category: library,   patterns: ["openai", "chatgpt api"] }
+  Transformers:       { category: concept,   patterns: ["transformers?", "hugging ?face", "attention mechanisms?"] }
+  Quantization:       { category: concept,   patterns: ["quantiz\\w+"] }
+  AI Agents:          { category: concept,   patterns: ["ai agents?", "agentic", "multi-agent", "langchain", "langgraph", "llamaindex"] }
+  Prompt Engineering: { category: concept,   patterns: ["prompt engineering", "prompt design", "prompt tuning"] }
+  Vector Search:      { category: database,  patterns: ["vector (?:databases?|stores?|search)", "pgvector", "pinecone", "faiss", "embeddings?"] }
+
+  # --- Infra / platform (OakNorth cloud infrastructure in the wiki) ---
+  Platform Engineering: { category: concept, patterns: ["platform engineering", "internal developer platforms?", "developer platforms?"] }
+  SRE:                  { category: concept, patterns: ["sre", "site reliability"] }
+  AWS Networking:       { category: cloud,   patterns: ["vpc", "transit gateway", "route ?53", "api gateway", "cloudfront", "load balanc\\w+"] }
+  IAM:                  { category: cloud,   patterns: ["iam", "identity and access management"] }
+  Serverless:           { category: cloud,   patterns: ["serverless", "lambda functions?"] }
+  Zero Trust:           { category: concept, patterns: ["zero[\\s-]trust", "zscaler"] }
+  Pulumi / CDK:         { category: devtool, patterns: ["pulumi", "crossplane", "aws cdk", "cdk"] }
+  On-call:              { category: concept, patterns: ["on-?call", "incident (?:response|management)", "pagerduty"] }
+
+  # --- Blockchain (Poly in the wiki) ---
+  Solidity:         { category: language, patterns: ["solidity", "vyper"] }
+  Blockchain:       { category: concept,  patterns: ["blockchain", "web3", "smart contracts?", "ethereum", "evm", "defi", "nfts?", "erc-?\\d+"] }
+  Zero-Knowledge:   { category: concept,  patterns: ["zero[\\s-]knowledge", "zk", "zk-?snarks?", "groth16"] }
+
+  # --- Identity & auth (Auth0 Actions, Entra ID, OAuth in the wiki) ---
+  Auth0:            { category: devtool,  patterns: ["auth0"] }
+  Entra ID:         { category: devtool,  patterns: ["entra(?: id)?", "azure ad", "active directory"] }
+  Okta / SAML:      { category: devtool,  patterns: ["okta", "saml", "keycloak", "ping identity"] }
+
+  # --- Web / real-time frontend (Stride, Census, Jam in the wiki) ---
+  Tailwind:         { category: framework, patterns: ["tailwind(?:css)?"] }
+  Vite:             { category: devtool,   patterns: ["vite"] }
+  State Management: { category: library,   patterns: ["zustand", "redux", "state management", "mobx"] }
+  Rich Text Editors: { category: library,  patterns: ["tiptap", "prosemirror", "draft\\.?js", "rich[\\s-]text"] }
+  Feature Flags:    { category: devtool,   patterns: ["feature flags?", "feature toggles?", "flagsmith", "launchdarkly"] }
+
+  # --- Enterprise platforms you want to avoid ---
+  Salesforce:       { category: framework, patterns: ["salesforce", "apex", "sfdc"] }
+  SAP:              { category: framework, patterns: ["sap", "abap"] }
+  ServiceNow:       { category: framework, patterns: ["servicenow"] }
