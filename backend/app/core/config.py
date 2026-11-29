@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_to: str = ""
 
+    workday_pause_seconds: float = 10.0   # pause between Workday requests (they rate-limit)
+    workday_max_details: int = 40         # job-detail requests per Workday company per scan; the rest continue next scan
     job_scan_interval_hours: int = 12
     wiki_sync_interval_hours: int = 24
     scheduler_enabled: bool = True

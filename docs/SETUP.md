@@ -55,3 +55,11 @@ All job sources are free public JSON APIs (Greenhouse, Lever, Ashby) with no key
 company, with retry and backoff. Telegram is free. Gmail SMTP is free within Google's daily limits. Services may change
 terms; nothing here requires a paid plan. Deployment: a small VPS or your laptop with the scheduler; a GitHub Actions
 cron running `scripts/resume.py scan` also works but needs the database persisted (artifact or repo branch).
+
+## Workday companies
+Workday rate-limits, so those boards are scanned slowly and incrementally: one request at a time with a pause
+(`WORKDAY_PAUSE_SECONDS`, default 10), at most `WORKDAY_MAX_DETAILS` (default 40) job-detail requests per company per
+scan, and jobs already stored or already judged are not requested again. If Workday answers HTTP 429 the scan stops for
+that company and the next scan continues, so the first few scans fill in gradually and later ones are quick. Add a
+company in Settings with source `workday` and token `host|tenant|site`
+(from its careers URL `https://<tenant>.wd5.myworkdayjobs.com/<site>`).
