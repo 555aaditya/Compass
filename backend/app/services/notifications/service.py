@@ -44,10 +44,13 @@ def notify_new_matches(db: Session, channels: dict[str, Channel], prefs: Prefere
     start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(0)
     today = db.scalar(select(func.count()).select_from(Notification).where(
         Notification.status == "sent", Notification.sent_at >= start_of_day)) or 0
-    jobs = db.scalars(select(Job).where(
-        Job.eligibility == "eligible", Job.active.is_(True), Job.score >= prefs.min_match_score,
+    candidates = db.scalars(select(Job).where(
+        Job.eligibility == "eligible", Job.active.is_(True), Job.score.is_not(None),
         Job.status.in_(["discovered", "shortlisted", "resume_generated", "awaiting_approval"])
     ).order_by(Job.score.desc())).all()
+    # jobs from your own saved alerts are judged on the title alone, so a matching role is enough to tell you
+    jobs = [j for j in candidates if j.score >= prefs.min_match_score
+            or ((j.analysis or {}).get("from_alert") and (j.analysis or {}).get("role_match"))]
     per_company: dict[int, int] = {}
     for job in jobs:
         if per_company.get(job.company_id, 0) >= prefs.max_jobs_per_company:
