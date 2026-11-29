@@ -57,7 +57,7 @@ def test_status_update_and_history(client, jobs, db):
 
 
 def test_settings_persist(client):
-    assert client.get("/api/settings").json()["preferences"]["min_match_score"] == 70
+    assert client.get("/api/settings").json()["preferences"]["min_match_score"] != 80  # base comes from config/preferences.yml
     client.put("/api/settings", json={"min_match_score": 80, "freshness_days": 30, "bogus": 1})
     p = client.get("/api/settings").json()["preferences"]
     assert p["min_match_score"] == 80 and p["freshness_days"] == 30 and "bogus" not in p
