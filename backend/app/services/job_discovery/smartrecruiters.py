@@ -16,6 +16,10 @@ class SmartRecruitersAdapter:
     fetch them for postings that survive a title/location pre-filter."""
     name = "smartrecruiters"
     MAX_POSTINGS = 600
+    relocation = False
+
+    def load_state(self, db, settings, prefs) -> None:
+        self.relocation = prefs.allow_relocation_outside_india   # then foreign postings need their details read
 
     def fetch(self, company: str, board_token: str, client: httpx.Client) -> list[RawJob]:
         prefs, items, offset = Preferences(), [], 0
@@ -33,7 +37,8 @@ class SmartRecruitersAdapter:
             if loc.get("remote"):
                 location = (location + " (Remote)").strip()
             posted = parse_dt(it.get("releasedDate"))
-            e = eligibility.evaluate(it.get("name", ""), location, "", posted, prefs, loc.get("remote"), loc.get("country", ""))
+            e = eligibility.evaluate(it.get("name", ""), "" if self.relocation else location, "", posted, prefs,
+                                     loc.get("remote"), "" if self.relocation else loc.get("country", ""))
             if e.status == "rejected":
                 continue
             desc = ""
