@@ -118,14 +118,19 @@ def evaluate(title: str, location: str, description: str, posted_at: datetime | 
     # seniority
     if SENIOR_RE.search(title):
         e.reject(f"Seniority in title: '{title}'")
-    # non-technical
+    if any(re.search(p, title, re.I) for p in prefs.avoid_titles):
+        e.reject(f"Excluded role type in title: '{title}'")
+    # non-technical (titles you allowed in Settings / preferences.yml skip the title-shape checks, not the support-role one)
+    allowed = any(re.search(p, title, re.I) for p in prefs.allow_titles)
     if NON_SWE_RE.search(title):
         e.reject("Customer-facing / support role, not software engineering")
+    elif allowed:
+        pass
     elif NON_TECH_RE.search(title) and not re.search(r"\b(engineer|developer|sde|software)\b", title, re.I):
         e.reject("Non-technical role")
     elif not TECH_TERMS_RE.search(title):
         e.reject("Title is not an engineering role")
-    if NON_SWE2_RE.search(title):
+    if NON_SWE2_RE.search(title) and not allowed:
         e.reject("Hardware, operations or developer-relations role")
     if INTERN_RE.search(title) and not prefs.include_internships:
         e.reject("Internship (enable in Settings to include)")
