@@ -11,7 +11,7 @@ from app.services.job_matching.preferences import Preferences
 
 SENIOR_RE = re.compile(
     r"\b(senior|sr\.?|(?<!technical )staff|principal|lead|manager|director|head of|vp|vice president|architect|"
-    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
+    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|intermediate|mid[\s-]level|(?:engineer|developer)\s+[2-9]\b|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
 NON_TECH_RE = re.compile(
     r"\b(sales|marketing|recruit\w*|talent|account (?:executive|manager)|customer success|support specialist|"
     r"legal|counsel|finance|accountant|payroll|hr |human resources|people partner|designer|writer|"
@@ -21,22 +21,41 @@ NON_SWE_RE = re.compile(
     r"\b(customer success|customer support|technical support|cloud support|support (?:engineer|specialist|analyst)|"
     r"sales engineer|solutions? (?:engineer|architect|consultant)|professional services|technical account|"
     r"implementation (?:engineer|consultant|specialist)|field engineer|pre[\s-]?sales|forward deployed account)\b", re.I)
-TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|swe|software|programmer|devops|sre|scientist|"
+TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|swe|software|programmer|devops|sre|"
+                           r"(?:data|research|applied|ml|ai|machine learning|computer)\s+scientist|"
                            r"member of technical staff|mts|technologist|full[\s-]?stack|backend|front[\s-]?end)\b", re.I)
 NON_SWE2_RE = re.compile(
     r"\b(data cent(?:er|re)|hardware|\bhw\b|firmware|mechanical|electrical|facilit\w*|logistics|warehouse|supply chain|"
     r"operations (?:associate|analyst|specialist|executive)|ml data operations|data operations|icqa|"
     r"developer (?:relations|advocate|evangelist)|devrel|demo engineer\w*|technical writer|solutions? (?:engineer|architect)|"
-    r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager)\b", re.I)
+    r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager|"
+    r"creative|developer (?:engagement|community)|optical|silicon|\bsoc\b|design verification|validation engineer|"
+    r"controls (?:engineer|deployment)|ict design|dceo|wireless|network development|\brf\b|asic|fpga|vlsi|pcb|community (?:manager|engineer)|clinical|genomics?|biolog\w*|chemist\w*)\b", re.I)
+CONTRACT_RE = re.compile(r"\b(part[\s-]?time|contract(?:or|ual)?|freelanc\w*|temporary|temp\b|fixed[\s-]term|gig)\b", re.I)
+DEPARTMENT_RE = re.compile(r"^Department:\s*(.+)$", re.M)
+NON_TECH_DEPT = re.compile(r"\b(marketing|sales|finance|financial|accounting|tax|treasury|audit|legal|compliance|"
+                           r"human resources|\bhr\b|people|talent|recruit\w*|communications|public relations|design|creative|"
+                           r"customer (?:success|support|service|experience)|client (?:services|success|management)|"
+                           r"business development|partnerships|account management|procurement|facilities|administration|"
+                           r"operations management|fulfillment|relationship bank\w*|advertising|brand|content|editorial)\b", re.I)
+TECH_DEPT = re.compile(r"\b(engineering|technology|software|data|it|security|platform|infrastructure|research|ai|ml|"
+                       r"machine learning|developer|devops|sre|cloud|product development|r&d|tech)\b", re.I)
 INTERN_RE = re.compile(r"\b(intern|internship|apprentice)\b", re.I)
 UNPAID_RE = re.compile(r"\b(unpaid|volunteer|no stipend|without (?:pay|compensation))\b", re.I)
 FOREIGN_RE = re.compile(
-    r"\b(united states|usa|us|u\.s\.|us only|us-based|canada|united kingdom|uk|london|germany|berlin|france|paris|"
+    r"\b(united states|usa|us|u\.s|u\.k|us only|us-based|canada|united kingdom|uk|london|germany|berlin|france|paris|"
     r"ireland|dublin|poland|warsaw|singapore|hong kong|australia|sydney|new zealand|brazil|mexico|japan|tokyo|"
     r"china|israel|netherlands|amsterdam|spain|portugal|dubai|uae|emea|latam|nyc|new york|san francisco|seattle|"
     r"austin|boston|toronto|vancouver|bay area|europe|north america|washington|d\.c\.|chicago|atlanta|denver|texas|"
     r"california|colorado|virginia|massachusetts|egypt|cairo|saudi|ksa|riyadh|kenya|nigeria|south africa|turkey|"
-    r"philippines|manila|indonesia|jakarta|vietnam|thailand|bangkok|korea|seoul|taiwan|malaysia|kuala lumpur)\b", re.I)
+    r"philippines|manila|indonesia|jakarta|vietnam|thailand|bangkok|korea|seoul|taiwan|malaysia|kuala lumpur|"
+    r"italy|milan|rome|switzerland|zurich|geneva|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|"
+    r"belgium|brussels|austria|vienna|czech|prague|hungary|budapest|romania|bucharest|greece|athens|estonia|tallinn|"
+    r"lithuania|latvia|ukraine|kyiv|serbia|belgrade|croatia|munich|hamburg|frankfurt|madrid|barcelona|lisbon|"
+    r"edinburgh|manchester|cambridge|oxford|montreal|ottawa|calgary|melbourne|brisbane|perth|auckland|"
+    r"argentina|buenos aires|chile|santiago|colombia|bogota|peru|lima|sao paulo|rio de janeiro|"
+    r"qatar|doha|bahrain|kuwait|oman|jordan|lebanon|pakistan|karachi|lahore|bangladesh|dhaka|sri lanka|colombo|nepal|"
+    r"kathmandu|shanghai|beijing|shenzhen|hangzhou|osaka|taipei|vancouver|seattle|portland|los angeles|chicago)\b", re.I)
 REMOTE_RE = re.compile(r"\bremote\b|\bwork from (?:home|anywhere)\b|\banywhere\b", re.I)
 ANYWHERE_RE = re.compile(r"\b(remote[\s,-]*(?:anywhere|worldwide|global|apac)|work from anywhere|"
                          r"anywhere in the world|worldwide)\b", re.I)
@@ -95,10 +114,12 @@ def check_location(location: str, description: str, mode: str, prefs: Preference
         m = re.search(r"remote\s*[-–—,:(/]\s*([a-z][a-z .&]+)", loc)
         if m and not re.search(r"india|anywhere|global|worldwide|apac|asia|any\b|all\b", m.group(1)):
             return "no", f"Remote restricted to another region: '{location}'"
-        if FOREIGN_RE.search(loc) and not ANYWHERE_RE.search(f"{location} {description[:3000]}"):
+        # the location field outranks the description: "North America" stays foreign even if the text says "anywhere"
+        if FOREIGN_RE.search(loc) and not ANYWHERE_RE.search(location):
             return "no", f"Remote restricted to another region: '{location}'"
-        if re.search(r"\bindia\b", description[:3000], re.I) and re.search(r"remote", description[:3000], re.I):
-            return "yes", "Remote; description mentions India"
+        # India must be named next to "remote", not just anywhere (an office list mentioning Bangalore is not enough)
+        if re.search(r"remote[^.\n]{0,60}\bindia\b|\bindia\b[^.\n]{0,60}\bremote", description[:3000], re.I):
+            return "yes", "Remote; open to India"
         if ANYWHERE_RE.search(f"{location} {description[:3000]}"):
             return "yes", "Remote anywhere / worldwide"
         if FOREIGN_RE.search(loc):
@@ -132,6 +153,13 @@ def evaluate(title: str, location: str, description: str, posted_at: datetime | 
         e.reject("Title is not an engineering role")
     if NON_SWE2_RE.search(title) and not allowed:
         e.reject("Hardware, operations or developer-relations role")
+    if CONTRACT_RE.search(title):
+        e.reject("Contract, part-time or temporary role")
+    dept = DEPARTMENT_RE.search(description[:400])
+    if dept and NON_TECH_DEPT.search(dept.group(1)) and not TECH_DEPT.search(dept.group(1)) and not allowed:
+        e.reject(f"Department is not engineering: {dept.group(1).strip()[:60]}")
+    if re.search(r"\(([^)]*)\)", title) and FOREIGN_RE.search(" ".join(re.findall(r"\(([^)]*)\)", title))):
+        e.reject("Title names a city or country outside India")
     if INTERN_RE.search(title) and not prefs.include_internships:
         e.reject("Internship (enable in Settings to include)")
     if UNPAID_RE.search(blob) and not prefs.allow_unpaid:
