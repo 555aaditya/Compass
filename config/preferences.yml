@@ -1,5 +1,6 @@
 # Your matching preferences. This file is the base; anything you save in the dashboard (Settings) overrides it key by key.
 # Edit, then run `python3 scripts/resume.py scan` (or wait for the next scheduled scan). Nothing here touches your resume.
+# Tracks: backend / platform, cloud / infra / DevOps / SRE, GenAI / AI engineering, analyst and people-tech roles. No frontend.
 
 experience:
   max_years: 2        # reject roles that require more than this many years
@@ -7,29 +8,130 @@ experience:
 
 skills:
   # Skills you can do that your wiki does not list yet. Used for MATCHING only: they are never added to a resume,
-  # and the resume claim guard still needs wiki evidence. Use the names from backend/app/services/job_matching/vocab.py
-  # or from config/skills.yml (for example: Python, SQL, React, Docker, Kafka, "Data Structures & Algorithms").
-  declared: []
-  # If you list any, a job that names none of them is capped at a low score. Leave empty to match everything.
-  target: []
+  # and the resume claim guard still needs wiki evidence. Linux is not in the wiki skills table.
+  declared:
+    - Linux
+  # A job that names none of these is capped at a low score.
+  target:
+    - Python
+    - FastAPI
+    - Django
+    - Flask
+    - PostgreSQL
+    - SQL
+    - REST APIs
+    - Microservices
+    - AWS
+    - Terraform
+    - Docker
+    - Kubernetes
+    - CI/CD
+    - LLMs
+    - Pandas
+    - NumPy
+    - ETL
+    - Airflow
+    - Kafka
+    - MongoDB
+    - MySQL
+    - NoSQL
+    - WebSockets
+    - System Design
+    - Data Structures & Algorithms
+    - Concurrency
+    - Blockchain
+    - Solidity
+    - Zero-Knowledge
   # A job that REQUIRES one of these loses 10 points each (it is never hidden).
-  avoid: []
+  avoid:
+    - Java
+    - Spring Boot
+    - C#
+    - PHP
+    - Ruby
+    - Android
+    - iOS
+    - Flutter
+    - Angular
+    - Vue
+    - Next.js
+    - Salesforce
+    - SAP
+    - ServiceNow
 
-# Keyword searches sent to Adzuna, Jooble, Careerjet and JSearch (location is always India).
+roles:
+  # Title keywords that earn full role credit (substring of the lower-cased title).
+  target:
+    - forward deployed engineer
+    - fde
+    - software development engineer
+    - sde
+    - software engineer
+    - software developer
+    - backend engineer
+    - backend developer
+    - python developer
+    - genai engineer
+    - generative ai engineer
+    - genai analyst
+    - ai engineer
+    - platform engineer
+    - devops engineer
+    - site reliability
+    - cloud engineer
+    - infrastructure engineer
+    - technology analyst
+    - technical analyst
+    - tech analyst
+    - analyst
+    - people tech
+    - hr tech
+    - people analytics
+    - member of technical staff
+    - associate software
+  # Titles that are accepted even though they are not "engineer" titles (they skip the non-technical title filter).
+  allow_titles:
+    - forward[\s-]deployed
+    - \bfde\b
+    - \b(?:tech(?:nology|nical)?|gen\s?ai|ai|data|hr|people|systems?)\s+analyst
+    - people\s+(?:tech|technology|analytics|systems)
+    - hr\s*(?:tech|technology|analytics|systems)
+  # Titles that are rejected outright.
+  avoid_titles:
+    - front[\s-]?end
+    - \bui\s*(?:engineer|developer|/)
+    - \bux\b
+    - web\s+designer
+    - (?:react|angular|vue)\s+(?:engineer|developer)
+
+# Any posting that is still active counts. 365 is the practical "no age limit": search feeds cannot prove a job is still
+# open, so they expire entries by this age, and a much larger value would keep dead listings forever.
+freshness_days: 365
+# No alert threshold: every eligible job can alert (daily_notification_limit still caps messages per day).
+min_match_score: 0
+include_internships: false
+# No practical per-company cap; the target-skill cap above is what keeps weak matches out.
+max_jobs_per_company: 1000
+
+# Keyword searches for the job-search APIs (Adzuna, Jooble, Careerjet, JSearch); location is always India.
 search_queries:
+  - backend developer
+  - backend engineer
+  - python developer
   - software engineer
   - software developer
-  - backend developer
-  - full stack developer
-  - data engineer
-  - python developer
-  - java developer
-  - sde
+  - platform engineer
+  - devops engineer
+  - site reliability engineer
+  - cloud engineer
+  - infrastructure engineer
   - graduate engineer trainee
-  - machine learning engineer
-
-# Optional, defaults shown:
-# freshness_days: 14          # 7, 14, 30 or 60
-# min_match_score: 70         # alert threshold
-# include_internships: false
-# max_jobs_per_company: 6     # for alerts and the public page, so one big employer cannot fill the list
+  - forward deployed engineer
+  - genai engineer
+  - ai engineer
+  - genai analyst
+  - technology analyst
+  - technical analyst
+  - data analyst
+  - people analytics
+  - hr tech
