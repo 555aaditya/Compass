@@ -65,3 +65,25 @@ def get_json(client: httpx.Client, url: str, *, attempts: int = 3, backoff: floa
             if i < attempts - 1:
                 time.sleep(backoff * 2 ** i)
     raise last or SourceError("request failed")
+
+
+def post_json(client: httpx.Client, url: str, body: dict, *, attempts: int = 3, backoff: float = 3.0):
+    """POST JSON with the same polite retry rules as get_json: honour Retry-After, back off on 429 and 5xx."""
+    last: Exception | None = None
+    for i in range(attempts):
+        try:
+            r = client.post(url, json=body)
+            if r.status_code == 429 or r.status_code >= 500:
+                ra = r.headers.get("retry-after", "")
+                last = SourceError(f"HTTP {r.status_code} from {url}")
+                if i < attempts - 1:
+                    time.sleep(min(float(ra) if ra.isdigit() else backoff * 2 ** i, 60))
+                continue
+            if r.status_code >= 400:
+                raise SourceError(f"HTTP {r.status_code} from {url}")
+            return r.json()
+        except (httpx.TransportError, ValueError) as exc:
+            last = SourceError(f"{type(exc).__name__}: {exc}")
+            if i < attempts - 1:
+                time.sleep(backoff * 2 ** i)
+    raise last or SourceError("request failed")
