@@ -39,6 +39,10 @@ class Preferences:
         "software engineer", "software developer", "backend developer", "full stack developer", "data engineer",
         "python developer", "java developer", "sde", "graduate engineer trainee", "machine learning engineer",
     ])
+    # title regexes that count as relevant even though they are not "engineer" titles (analyst, FDE, people tech ...)
+    allow_titles: list = field(default_factory=list)
+    # title regexes that are rejected outright (for example frontend-only roles)
+    avoid_titles: list = field(default_factory=list)
     notification_channels: dict = field(default_factory=lambda: {"telegram": True, "email": False, "whatsapp": False})
     daily_notification_limit: int = 10
 
@@ -50,11 +54,13 @@ class Preferences:
         import yaml
         p = Path(path)
         raw = (yaml.safe_load(p.read_text()) or {}) if p.is_file() else {}
-        exp, sk = raw.get("experience") or {}, raw.get("skills") or {}
+        exp, sk, ro = raw.get("experience") or {}, raw.get("skills") or {}, raw.get("roles") or {}
         data = {"max_experience_years": exp.get("max_years"), "min_experience_years": exp.get("min_years"),
                 "declared_skills": sk.get("declared"), "target_skills": sk.get("target"), "avoid_skills": sk.get("avoid"),
                 "freshness_days": raw.get("freshness_days"), "min_match_score": raw.get("min_match_score"),
-                "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company")}
+                "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company"),
+                "target_roles": [r.lower() for r in ro["target"]] if ro.get("target") else None,
+                "allow_titles": ro.get("allow_titles"), "avoid_titles": ro.get("avoid_titles")}
         return cls.from_dict({k: v for k, v in data.items() if v is not None})
 
     @classmethod
