@@ -29,6 +29,16 @@ Set `SCHEDULER_ENABLED=false` to run manually, or run `python scripts/resume.py 
 3. `python scripts/resume.py finalize <job_id>` -> read `ats_report.md` and `changes.md`.
 4. Approve in the Resume Center (or `approve <job_id>`); `--force` only for claims you can personally stand behind.
 
+## Tuning matching (no code)
+| File | What |
+|---|---|
+| `config/preferences.yml` | Max/min years of experience, skills you have (`declared`, matching only), `target` skills, `avoid` skills, freshness, alert threshold, internships, jobs per company. Dashboard Settings overrides it key by key |
+| `config/skills.yml` | Extra skill names and regex patterns the matcher should recognise in postings |
+| `Quant-Journal/.../skills.md` | Your evidenced skills (the source of truth for resumes) |
+
+Experience is read per sentence: the strictest *required* figure wins, preferred figures never reject, and each job shows
+how it was decided (`stated`, `fresher`, `level` from the title, `inferred` from a requirements list with no years, `unknown`).
+
 ## Credentials (all optional)
 | Integration | How |
 |---|---|
