@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,9 +40,55 @@ class JobSourceAdapter(Protocol):
     def fetch(self, company: str, board_token: str, client: httpx.Client) -> list[RawJob]: ...
 
 
-def make_client() -> httpx.Client:
+class HostLimiter:
+    """Shared, thread-safe throttle: a minimum gap between requests per host group, doubled when a host answers
+    429/503 (and any Retry-After honoured), then eased back toward the base gap after successes. Every adapter
+    shares it, so scanning many boards in parallel never bursts against one host."""
+    BASE = {"boards-api.greenhouse.io": 0.12, "api.lever.co": 0.25, "api.ashbyhq.com": 0.25, "api.smartrecruiters.com": 0.3,
+            "www.amazon.jobs": 1.0, "www.atlassian.com": 1.0, "remotive.com": 3.0, "remoteok.com": 3.0, "jobicy.com": 3.0}
+    DEFAULT_GAP, MAX_GAP = 0.5, 120.0
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._next: dict[str, float] = {}
+        self._gap: dict[str, float] = {}
+
+    def _group(self, host: str) -> str:
+        return "workday" if host.endswith("myworkdayjobs.com") else host
+
+    def _base(self, group: str) -> float:
+        return self.BASE.get(group, self.DEFAULT_GAP)
+
+    def before(self, request: httpx.Request) -> None:
+        g = self._group(request.url.host)
+        with self._lock:
+            now = time.monotonic()
+            slot = max(now, self._next.get(g, 0.0))
+            self._next[g] = slot + self._gap.get(g, self._base(g))
+        if slot > now:
+            time.sleep(slot - now)
+
+    def after(self, response: httpx.Response) -> None:
+        g = self._group(response.request.url.host)
+        with self._lock:
+            gap = self._gap.get(g, self._base(g))
+            if response.status_code in (429, 503):
+                ra = response.headers.get("retry-after", "")
+                gap = min(max(gap * 2, float(ra) if ra.isdigit() else 0.0), self.MAX_GAP)
+                self._next[g] = max(self._next.get(g, 0.0), time.monotonic() + gap)
+                log.info("rate limited by %s: gap now %.1fs", g, gap)
+            elif response.status_code < 400:
+                gap = max(self._base(g), gap * 0.9)
+            self._gap[g] = gap
+
+
+LIMITER = HostLimiter()
+
+
+def make_client(limiter: HostLimiter | None = LIMITER) -> httpx.Client:
+    hooks = {"request": [limiter.before], "response": [limiter.after]} if limiter else {}
     return httpx.Client(headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-                        timeout=httpx.Timeout(20.0), follow_redirects=True)
+                        timeout=httpx.Timeout(20.0), follow_redirects=True, event_hooks=hooks)
 
 
 def get_json(client: httpx.Client, url: str, *, attempts: int = 3, backoff: float = 1.0, **kw):

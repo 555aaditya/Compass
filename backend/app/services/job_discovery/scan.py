@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import httpx
@@ -44,6 +45,32 @@ def evaluate_job(db: Session, job: Job, idx: CandidateIndex, prefs: Preferences,
         res["score"], res["category"], res["breakdown"], res["analysis"])
 
 
+def _prepare_adapter(db: Session, c: Company, settings, n_workday: int):
+    """A fresh adapter per company (adapters hold per-run state, and fetches run in threads)."""
+    proto = ADAPTERS.get(c.ats)
+    if proto is None:
+        return None
+    adapter = type(proto)()
+    if adapter.name == "workday":   # incremental state: what is stored, and what was already judged
+        adapter.pause, adapter.max_details = settings.workday_pause_seconds, settings.workday_max_details
+        adapter.max_seconds = max(120.0, settings.workday_total_minutes * 60 / max(n_workday, 1))
+        adapter.stored_ids = set(db.scalars(select(JobSource.external_id).join(Job).where(
+            Job.company_id == c.id, JobSource.source == "workday")))
+        row = db.get(UserSetting, f"seen:{c.id}")
+        adapter.seen_ids = set(row.value.get("ids", [])) if row else set()
+    return adapter
+
+
+def _fetch_one(c: Company, adapter, client: httpx.Client):
+    try:
+        return adapter.fetch(c.name, c.board_token, client), None
+    except SourceError as exc:
+        return None, exc
+    except Exception as exc:  # noqa: BLE001  one broken adapter must not take down the scan
+        log.exception("unexpected error fetching %s", c.name)
+        return None, SourceError(f"{type(exc).__name__}: {exc}")
+
+
 def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | None = None) -> ScanHistory:
     scan = ScanHistory()
     db.add(scan)
@@ -57,29 +84,35 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
     now = datetime.now(timezone.utc)
     results: dict[str, dict] = {}
     try:
-        companies = db.scalars(select(Company).where(Company.enabled.is_(True)).order_by(Company.priority)).all()
-        for c in companies:
-            if only and c.name not in only:
-                continue
-            adapter = ADAPTERS.get(c.ats)
-            if adapter is None:
-                continue
+        companies = [c for c in db.scalars(select(Company).where(Company.enabled.is_(True)).order_by(Company.priority, Company.id))
+                     if (not only or c.name in only) and c.ats in ADAPTERS]
+        n_workday = sum(1 for c in companies if c.ats == "workday")
+        tasks = [(c, _prepare_adapter(db, c, settings, n_workday)) for c in companies]
+        # phase 1: fetch. Everything except Workday runs in parallel (the shared HostLimiter keeps each host polite);
+        # Workday runs one request at a time afterwards, because it rate-limits per address.
+        fetched: dict[int, tuple] = {}
+        parallel = [(c, a) for c, a in tasks if a.name != "workday"]
+        with ThreadPoolExecutor(max_workers=max(1, settings.scan_workers)) as pool:
+            for (c, _), res in zip(parallel, pool.map(lambda t: _fetch_one(t[0], t[1], client), parallel)):
+                fetched[c.id] = res
+        for c, a in tasks:
+            if a.name == "workday":
+                fetched[c.id] = _fetch_one(c, a, client)
+        # phase 2: process results in priority order (database work stays on this thread)
+        for c, adapter in tasks:
+            raws, exc = fetched[c.id]
             stat = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {}}
             results[c.name] = stat
-            seen_key = f"seen:{c.id}"
-            if adapter.name == "workday":   # incremental state: what is stored, and what was already judged
-                adapter.pause, adapter.max_details = settings.workday_pause_seconds, settings.workday_max_details
-                adapter.stored_ids = set(db.scalars(select(JobSource.external_id).join(Job).where(
-                    Job.company_id == c.id, JobSource.source == "workday")))
-                row = db.get(UserSetting, seen_key)
-                adapter.seen_ids = set(row.value.get("ids", [])) if row else set()
-            try:
-                raws = adapter.fetch(c.name, c.board_token, client)
-            except SourceError as exc:
-                c.consecutive_failures += 1
+            if exc is not None:
+                rate_limited = "429" in str(exc)
+                if not rate_limited:
+                    c.consecutive_failures += 1
                 c.last_error = str(exc)
                 stat["error"] = str(exc)
                 log.warning("source %s failed: %s", c.name, exc)
+                if ("HTTP 404" in str(exc) or "HTTP 422" in str(exc)) and c.consecutive_failures >= 3:
+                    c.enabled = False   # the board is gone: stop asking
+                    c.last_error = f"disabled after {c.consecutive_failures} failures: {exc}"
                 db.commit()
                 continue
             stat["fetched"] = len(raws)
@@ -87,9 +120,9 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
             stat["partial"] = partial
             if adapter.name == "workday":
                 ids = sorted(adapter.seen_ids | adapter.processed_ids)
-                row = db.get(UserSetting, seen_key)
+                row = db.get(UserSetting, f"seen:{c.id}")
                 if row is None:
-                    db.add(UserSetting(key=seen_key, value={"ids": ids}))
+                    db.add(UserSetting(key=f"seen:{c.id}", value={"ids": ids}))
                 else:
                     row.value = {"ids": ids}
             seen_ids: set[int] = set()

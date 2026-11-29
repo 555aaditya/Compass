@@ -265,3 +265,51 @@ def test_workday_is_incremental_and_resumes_after_rate_limit(monkeypatch):
     a3 = WorkdayAdapter(); a3.cooldown = 0; calls.update(detail=0, limit_after=1)
     out3 = a3.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
     assert a3.partial and len(out3) == 1 and a3._cooldowns == a3.max_cooldowns   # waited and retried, then gave up
+
+
+def test_host_limiter_spaces_requests_and_backs_off_on_429(monkeypatch):
+    from app.services.job_discovery.base import HostLimiter
+    clock = {"t": 100.0}; slept = []
+    monkeypatch.setattr("time.monotonic", lambda: clock["t"])
+    monkeypatch.setattr("time.sleep", lambda s: (slept.append(round(s, 2)), clock.__setitem__("t", clock["t"] + s)))
+    lim = HostLimiter()
+    req = httpx.Request("GET", "https://api.lever.co/v0/postings/x")
+    lim.before(req); lim.before(req); lim.before(req)
+    assert slept == [0.25, 0.25]                                    # first free, then one gap each
+    lim.after(httpx.Response(429, request=req, headers={"retry-after": "7"}))
+    assert lim._gap["api.lever.co"] == 7.0                          # Retry-After wins over doubling
+    lim.before(req)
+    assert slept[-1] >= 6.9
+    for _ in range(40):
+        lim.after(httpx.Response(200, request=req))
+    assert lim._gap["api.lever.co"] == 0.25                          # eases back to the base gap
+    wd = httpx.Request("POST", "https://nvidia.wd5.myworkdayjobs.com/x")
+    adobe = httpx.Request("POST", "https://adobe.wd5.myworkdayjobs.com/x")
+    assert lim._group(wd.url.host) == lim._group(adobe.url.host) == "workday"   # one throttle for every Workday tenant
+
+
+def test_dead_board_is_disabled_after_three_404s_but_rate_limits_are_not_counted(db, wiki, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    from app.models import Company
+    sync_wiki(db, wiki, set())
+    db.add(Company(name="Gone", slug="gone", ats="greenhouse", board_token="gone", enabled=True, priority=1))
+    db.add(Company(name="Busy", slug="busy", ats="lever", board_token="busy", enabled=True, priority=1))
+    db.commit()
+    client = transport({"greenhouse": (404, {}), "lever": (429, {})})
+    for _ in range(3):
+        run_scan(db, client=client)
+    gone, busy = (db.scalar(select(Company).where(Company.name == n)) for n in ("Gone", "Busy"))
+    assert gone.enabled is False and "disabled after" in gone.last_error
+    assert busy.enabled is True and busy.consecutive_failures == 0
+
+
+def test_many_boards_fetched_in_parallel_all_processed(db, wiki):
+    from app.models import Company
+    sync_wiki(db, wiki, set())
+    for i in range(12):
+        db.add(Company(name=f"Co{i}", slug=f"co{i}", ats="lever", board_token=f"co{i}", enabled=True, priority=3))
+    db.commit()
+    lever = [{"id": "a", "text": "Backend Engineer", "hostedUrl": "https://l/a", "createdAt": 1_900_000_000_000,
+              "categories": {"location": "Pune"}, "descriptionPlain": "Entry level. Python."}]
+    scan = run_scan(db, client=transport({"api.lever.co": (200, lever)}))
+    assert scan.status == "ok" and len(scan.source_results) == 12 and all(v["kept"] == 1 for v in scan.source_results.values())
