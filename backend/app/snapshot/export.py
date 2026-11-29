@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Job
+from app.services.job_discovery.report import label
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Compass jobs</title><meta name="robots" content="noindex,nofollow">
@@ -18,12 +19,12 @@ input,select{padding:6px;margin:0 6px 8px 0}table{width:100%;border-collapse:col
 <h1>Compass jobs</h1><p><small id="meta"></small></p>
 <input id="q" placeholder="Search"><select id="min"><option value="0">Any score</option><option value="70" selected>70+</option><option value="85">85+</option></select>
 <select id="el"><option value="">Eligible + uncertain</option><option>eligible</option></select>
-<table><thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Location</th><th>Found</th></tr></thead><tbody id="rows"></tbody></table>
+<table><thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Location</th><th>Source</th><th>Found</th></tr></thead><tbody id="rows"></tbody></table>
 <script>
 let D;const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function draw(){const q=$("q").value.toLowerCase(),m=+$("min").value,e=$("el").value;
 $("rows").innerHTML=D.jobs.filter(j=>(j.score??0)>=m&&(!e||j.eligibility===e)&&(j.company+j.title+j.location).toLowerCase().includes(q)).map(j=>
-`<tr><td class="s ${esc(j.category)}">${Math.round(j.score)}</td><td>${esc(j.company)}</td><td><a href="${esc(j.apply_url)}" rel="noopener noreferrer" target="_blank">${esc(j.title)}</a>${j.eligibility==="uncertain"?" <small>(uncertain)</small>":""}</td><td>${esc(j.location)} <small>${esc(j.work_mode)}</small></td><td>${esc(j.found)}</td></tr>`).join("")}
+`<tr><td class="s ${esc(j.category)}">${Math.round(j.score)}</td><td>${esc(j.company)}</td><td><a href="${esc(j.apply_url)}" rel="noopener noreferrer" target="_blank">${esc(j.title)}</a>${j.eligibility==="uncertain"?" <small>(uncertain)</small>":""}</td><td>${esc(j.location)} <small>${esc(j.work_mode)}</small></td><td><small>${esc(j.source)}</small></td><td>${esc(j.found)}</td></tr>`).join("")}
 fetch("jobs.json").then(r=>r.json()).then(d=>{D=d;$("meta").textContent=`Snapshot generated ${d.generated_at} (updates when the scheduled scan runs, not live). ${d.jobs.length} jobs.`;draw()});
 ["q","min","el"].forEach(i=>$(i).addEventListener("input",draw));
 </script></body></html>"""
@@ -43,7 +44,8 @@ def export_snapshot(db: Session, out_dir: Path, min_score: float = 55, per_compa
     jobs = kept
     rows = [{"company": j.company.name, "title": j.title, "location": j.location, "work_mode": j.work_mode,
              "score": j.score, "category": j.category, "eligibility": j.eligibility, "apply_url": j.apply_url,
-             "found": j.first_seen_at.strftime("%Y-%m-%d")}
+             "found": j.first_seen_at.strftime("%Y-%m-%d"),
+             "source": ", ".join(sorted({label(src.source, src.external_id) for src in j.sources}))}
             for j in jobs]
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "jobs.json").write_text(json.dumps({"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
