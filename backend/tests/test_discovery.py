@@ -193,3 +193,20 @@ def test_aggregator_jobs_get_their_own_employer_and_stay_off_the_public_page(db,
     assert j.company.name == "Globex" and j.eligibility == "eligible" and j.work_mode == "remote"
     assert db.scalar(select(Company).where(Company.name == "Globex")).enabled is False   # never scanned directly
     assert export_snapshot(db, tmp_path / "s", min_score=0) == 0                          # Remotive's terms: not republished
+
+
+def test_oracle_hcm_adapter_prefilters_and_builds_apply_url():
+    from app.services.job_discovery.careers import OracleHcmAdapter
+    lst = {"items": [{"TotalJobsCount": 3, "requisitionList": [
+        {"Id": "1", "Title": "Software Engineer I", "PrimaryLocation": "Bengaluru, Karnataka, India", "PostedDate": RECENT[:10]},
+        {"Id": "2", "Title": "Lead Software Engineer", "PrimaryLocation": "Hyderabad, India", "PostedDate": RECENT[:10]},
+        {"Id": "3", "Title": "Relationship Banker", "PrimaryLocation": "Mumbai, India", "PostedDate": RECENT[:10]}]}]}
+    det = {"items": [{"ExternalDescriptionStr": "<p>Build</p>", "ExternalQualificationsStr": "<ul><li>Python</li></ul>"}]}
+    asked = []
+    def h(req):
+        asked.append(str(req.url))
+        return httpx.Response(200, json=det if "Details" in req.url.path else lst)
+    out = OracleHcmAdapter().fetch("JPMorgan Chase", "x.fa.oraclecloud.com|CX_1|99", httpx.Client(transport=httpx.MockTransport(h)))
+    assert [j.external_id for j in out] == ["1"] and "Qualifications:" in out[0].description_text
+    assert out[0].url == "https://x.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1"
+    assert sum("Details" in a for a in asked) == 1 and "locationId%3D99" in asked[0]

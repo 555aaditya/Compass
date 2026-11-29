@@ -11,7 +11,7 @@ from app.services.job_matching.preferences import Preferences
 
 SENIOR_RE = re.compile(
     r"\b(senior|sr\.?|(?<!technical )staff|principal|lead|manager|director|head of|vp|vice president|architect|"
-    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9])\b", re.I)
+    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
 NON_TECH_RE = re.compile(
     r"\b(sales|marketing|recruit\w*|talent|account (?:executive|manager)|customer success|support specialist|"
     r"legal|counsel|finance|accountant|payroll|hr |human resources|people partner|designer|writer|"
@@ -21,9 +21,8 @@ NON_SWE_RE = re.compile(
     r"\b(customer success|customer support|technical support|cloud support|support (?:engineer|specialist|analyst)|"
     r"sales engineer|solutions? (?:engineer|architect|consultant)|professional services|technical account|"
     r"implementation (?:engineer|consultant|specialist)|field engineer|pre[\s-]?sales|forward deployed account)\b", re.I)
-TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|software|programmer|devops|sre|data|ml|ai|"
-                           r"research|scientist|platform|backend|back-end|frontend|front-end|full[\s-]?stack|"
-                           r"member of technical staff|swe|mts|security|qa|automation)\b", re.I)
+TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|swe|software|programmer|devops|sre|scientist|"
+                           r"member of technical staff|mts|technologist|full[\s-]?stack|backend|front[\s-]?end)\b", re.I)
 NON_SWE2_RE = re.compile(
     r"\b(data cent(?:er|re)|hardware|\bhw\b|firmware|mechanical|electrical|facilit\w*|logistics|warehouse|supply chain|"
     r"operations (?:associate|analyst|specialist|executive)|ml data operations|data operations|icqa|"
