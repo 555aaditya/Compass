@@ -98,6 +98,12 @@ roles:
     - hr\s*(?:tech|technology|analytics|systems)
   # Titles that are rejected outright.
   avoid_titles:
+    # QA/test and mobile are outside the backend / platform / GenAI tracks (added after reviewing a full scan; remove to allow)
+    - \bqa\b
+    - quality (?:assurance|services)
+    - \btest(?:ing)?\s+(?:automation\s+)?(?:engineer|developer|analyst)
+    - \bmobile\b
+    - \b(?:android|ios|flutter|react native)\s+(?:engineer|developer)
     - front[\s-]?end
     - \bui\s*(?:engineer|developer|/)
     - \bux\b
