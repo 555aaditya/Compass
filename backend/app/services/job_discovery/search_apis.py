@@ -143,23 +143,27 @@ class JSearchAdapter(_SearchAdapter):
     name, key_fields, budget_field = "jsearch", ("jsearch_api_key",), "jsearch_max_requests"
 
     def search(self, client, query, page):
-        d = get_json(client, "https://jsearch.p.rapidapi.com/search", params={
-            "query": f"{query} in India", "page": page, "num_pages": 1, "country": "in",
+        # /search was retired; /search-v2 returns {"data": {"jobs": [...], "cursor": ...}}, 10 jobs per request.
+        # One request per query: the free plan is 200 requests a month.
+        d = get_json(client, "https://jsearch.p.rapidapi.com/search-v2", params={
+            "query": f"{query} in India", "num_pages": 1, "country": "in",
             "date_posted": "week" if self.freshness_days <= 7 else "month"},
-            headers={"X-RapidAPI-Key": self.keys["jsearch_api_key"], "X-RapidAPI-Host": "jsearch.p.rapidapi.com"})
+            headers={"x-rapidapi-key": self.keys["jsearch_api_key"], "x-rapidapi-host": "jsearch.p.rapidapi.com"})
+        data = d.get("data") or {}
+        rows = data.get("jobs", []) if isinstance(data, dict) else data
         jobs = []
-        for r in d.get("data", []) or []:
+        for r in rows or []:
             exp = r.get("job_required_experience") or {}
             notes = []
             if exp.get("no_experience_required"):
                 notes.append("No experience required. Freshers welcome.")
             elif exp.get("required_experience_in_months"):
                 notes.append(f"Requires {exp['required_experience_in_months'] / 12:g} years of experience.")
-            loc = ", ".join(x for x in (r.get("job_city"), r.get("job_state"), r.get("job_country")) if x)
+            loc = r.get("job_location") or ", ".join(x for x in (r.get("job_city"), r.get("job_state"), r.get("job_country")) if x)
             jobs.append(RawJob(source=self.name, external_id=str(r.get("job_id", "")), title=r.get("job_title", ""),
                                company=r.get("employer_name", ""), url=r.get("job_apply_link") or r.get("job_google_link", ""),
                                location=loc + (" (Remote)" if r.get("job_is_remote") else ""),
                                description_text="\n".join(notes + [r.get("job_description") or ""]),
                                posted_at=parse_dt(r.get("job_posted_at_datetime_utc")),
                                remote_flag=True if r.get("job_is_remote") else None, country=r.get("job_country", "")))
-        return jobs, len(jobs) >= 10
+        return jobs, False
