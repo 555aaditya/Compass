@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from app.services.job_discovery.base import RawJob, get_json
+from app.services.job_discovery.base import RawJob, get_json, with_department
 from app.services.job_discovery.text import html_to_text
 
 
@@ -29,7 +29,8 @@ class AmazonAdapter:
                     posted = None
                 out.append(RawJob(source=self.name, external_id=str(j.get("id_icims") or j.get("id")), title=j.get("title", ""),
                                   company=company, url="https://www.amazon.jobs" + j.get("job_path", ""),
-                                  location=j.get("normalized_location") or j.get("location", ""), description_text=desc,
+                                  location=j.get("normalized_location") or j.get("location", ""),
+                                  description_text=with_department(desc, j.get("job_category")),
                                   posted_at=posted, country=j.get("country_code", "") or ""))
             offset += self.PAGE
             if len(jobs) < self.PAGE or offset >= data.get("hits", 0):
@@ -52,7 +53,8 @@ class AtlassianAdapter:
             locs = j.get("locations") or []
             out.append(RawJob(source=self.name, external_id=str(j.get("id", "")), title=j.get("title", ""), company=company,
                               url=post.get("portalUrl", ""), location="; ".join(l.replace(" - Remote", "") if "India" in l else l for l in locs),
-                              description_html=html, description_text=html_to_text(html), posted_at=posted,
+                              description_html=html, description_text=with_department(html_to_text(html), j.get("category")),
+                              posted_at=posted,
                               remote_flag=True if any("Remote" in l for l in locs) else None))
         return out
 
@@ -86,13 +88,14 @@ class OracleHcmAdapter:
                 posted = datetime.strptime(r.get("PostedDate", ""), "%Y-%m-%d").replace(tzinfo=timezone.utc)
             except ValueError:
                 posted = None
-            if eligibility.evaluate(r.get("Title", ""), location, "", posted, prefs, None, r.get("PrimaryLocationCountry", "")).status == "rejected":
+            if eligibility.evaluate(r.get("Title", ""), location, with_department("", r.get("JobFamily"), r.get("JobFunction")),
+                                    posted, prefs, None, r.get("PrimaryLocationCountry", "")).status == "rejected":
                 continue
             desc = ""
             try:
                 d = (get_json(client, f"{base}/recruitingCEJobRequisitionDetails", attempts=2,
                               params={"onlyData": "true", "finder": f'ById;Id="{r["Id"]}",siteNumber={site}'}).get("items") or [{}])[0]
-                desc = "\n\n".join(h + html_to_text(d.get(k) or "") for h, k in (
+                desc = with_department("", d.get("Category"), r.get("JobFamily"), r.get("JobFunction")) + "\n\n".join(h + html_to_text(d.get(k) or "") for h, k in (
                     ("", "ExternalDescriptionStr"), ("Responsibilities:\n", "ExternalResponsibilitiesStr"),
                     ("Qualifications:\n", "ExternalQualificationsStr")) if (d.get(k) or "").strip())
             except Exception:  # noqa: BLE001  detail is best-effort; the posting is still listed with its title

@@ -30,6 +30,13 @@ class RawJob:
     country: str = ""
 
 
+def with_department(description: str, *labels) -> str:
+    """Put the employer's own department or category label on the first line, where the eligibility rules read it
+    (a Marketing or Sales posting is rejected even when its title sounds technical)."""
+    names = [str(x).strip() for x in labels if x and str(x).strip()]
+    return (f"Department: {' / '.join(dict.fromkeys(names))}\n\n" if names else "") + (description or "")
+
+
 class SourceError(Exception):
     pass
 

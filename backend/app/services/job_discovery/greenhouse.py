@@ -2,7 +2,7 @@ from datetime import datetime
 
 import httpx
 
-from app.services.job_discovery.base import RawJob, get_json
+from app.services.job_discovery.base import RawJob, get_json, with_department
 from app.services.job_discovery.text import html_to_text
 
 
@@ -28,7 +28,8 @@ class GreenhouseAdapter:
                 source=self.name, external_id=str(j.get("id", "")), title=j.get("title", ""),
                 company=company, url=j.get("absolute_url", ""),
                 location=(j.get("location") or {}).get("name", ""),
-                description_html=content, description_text=html_to_text(content),
+                description_html=content,
+                description_text=with_department(html_to_text(content), *[d.get("name") for d in j.get("departments") or []]),
                 posted_at=parse_dt(j.get("first_published") or j.get("updated_at")),
             ))
         return out
