@@ -156,9 +156,10 @@ matching and missing skills, and the work that supports it.
 
 | Source | Boards | Notes |
 |---|---:|---|
-| Greenhouse, Lever, Ashby, SmartRecruiters | 70 | Public job-board APIs, one request per company, retry with backoff |
-| Amazon, Atlassian | 2 | Their own public career feeds |
-| Blocked or no public feed | 18 | Google, Microsoft, Adobe, Salesforce, Oracle, NVIDIA, Uber, Intuit, Flipkart, PhonePe and others. Workday sites answer non-browser clients with HTTP 429, and Compass does not evade that. The dashboard links to a pre-filtered search for each |
+| Greenhouse, Lever, Ashby, SmartRecruiters | 99 | Public job-board APIs, one request per company, retry with backoff |
+| Amazon, Atlassian, JPMorgan Chase | 3 | Their own public career feeds (JPMorgan via its Oracle HCM feed) |
+| Remotive, Remote OK, Jobicy | 3 | Remote-job feeds naming India or worldwide. Credited and linked, and kept off the public page per their terms |
+| Blocked or no public feed | 28 | Google, Microsoft, Adobe, Salesforce, Oracle, NVIDIA, Uber, Intuit, Flipkart, PhonePe and others. Workday sites answer non-browser clients with HTTP 429, and Compass does not evade that. The dashboard links to a pre-filtered search for each |
 | Manual leads | any | `POST /api/jobs/manual` scores a posting you found elsewhere |
 
 LinkedIn and X are not scraped: LinkedIn forbids it and X's API is paid. Add companies, change priorities and watch

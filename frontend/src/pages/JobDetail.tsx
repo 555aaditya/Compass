@@ -20,7 +20,7 @@ export default function JobDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold">{j.title}</h2>
-            <p className="text-slate-600 dark:text-slate-400">{j.company} · {j.location || "location n/a"} · {j.work_mode} · experience {j.experience_min == null ? "not stated" : `${j.experience_min}+ yrs`}</p>
+            <p className="text-slate-600 dark:text-slate-400">{j.company} · {j.location || "location n/a"} · {j.work_mode} · experience {j.experience_min == null ? "not stated" : `${j.experience_min}+ yrs`}{a.experience_compatibility?.basis && ` (${a.experience_compatibility.basis})`}</p>
             <p className="mt-1 text-xs text-slate-500">Found {j.discovered_at.slice(0, 10)} via {j.sources.map((s) => s.source).join(", ")}</p>
           </div>
           <div className="text-right"><ScoreBadge score={j.score} category={j.category} /> <span className="text-sm">{j.category}</span></div>

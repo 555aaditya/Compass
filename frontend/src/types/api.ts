@@ -11,6 +11,7 @@ export interface JobDetail extends Job {
     flavor?: string; matching_skills?: SkillMatch[]; missing_skills?: SkillMatch[]; blocked_skills?: SkillMatch[];
     relevant_projects?: { name: string; url: string; overlap: string[] }[];
     relevant_achievements?: { name: string }[]; why_matches?: string[]; weaknesses?: string[];
+    experience_compatibility?: { min: number | null; basis: string; evidence: string[]; preferred_min: number | null };
     recommended_emphasis?: string; competitive_programming_relevance?: boolean; research_relevance?: boolean;
   };
 }

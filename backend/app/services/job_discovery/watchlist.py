@@ -29,7 +29,7 @@ VERIFIED = [
     ("Upstox", "smartrecruiters", "upstox", "india", 2),
     ("Whatfix", "smartrecruiters", "whatfix", "india", 2),
     ("Turing", "greenhouse", "turing", "india", 2),
-    ("Thoughtworks", "greenhouse", "thoughtworks", "india", 2),
+    ("Thoughtworks", "ashby", "thoughtworks", "india", 2),
     ("Stripe", "greenhouse", "stripe", "global", 3),
     ("Cloudflare", "greenhouse", "cloudflare", "global", 3),
     ("GitLab", "greenhouse", "gitlab", "global", 3),
