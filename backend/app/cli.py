@@ -29,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sync", help="sync the Quant-Journal wiki into the candidate profile")
     sub.add_parser("scan", help="scan sources, score jobs, prepare resumes, notify")
+    dp = sub.add_parser("discover", help="find more public job boards for companies (YC hiring list + config/company_names.txt)")
+    dp.add_argument("--limit", type=int)
     sp = sub.add_parser("snapshot", help="write a read-only static jobs page")
     sp.add_argument("--out", default="../site")
     jl = sub.add_parser("jobs", help="list top jobs")
@@ -54,6 +56,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"status": r.status, "pages": r.pages_seen, "added": r.added, "modified": r.modified,
                               "deleted": r.deleted, "warnings": r.warnings, "error": r.error}, indent=2))
         return 0 if r.status == "ok" else 1
+    if a.cmd == "discover":
+        from app.core.config import REPO_ROOT
+        from app.services.job_discovery.discover import discover
+        print(discover(REPO_ROOT / "config" / "boards.json", REPO_ROOT / "config" / "company_names.txt", limit=a.limit))
+        return 0
     if a.cmd == "snapshot":
         from pathlib import Path
         from app.snapshot.export import export_snapshot
