@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.models import Company, Job, JobSkill, JobSource, ScanHistory, UserSetting
 from app.services.candidate_profile.sync import export_profile
 from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
-from app.services.job_discovery.base import SourceError, make_client
+from app.services.job_discovery.base import BotChallengeError, SourceError, make_client
 from app.services.job_discovery.store import slugify
 from app.services.job_discovery.registry import ADAPTERS
 from app.services.job_discovery.store import upsert_job
@@ -172,11 +172,14 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
         for c, a in [t for t in tasks if t[1].name == "workday"]:
             if wd_refused >= settings.workday_give_up_after or time.monotonic() - wd_started > settings.workday_total_minutes * 60:
                 results[c.name] = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {},
-                                   "skipped": "Workday is throttling this address, or the time budget is spent; retried next scan"}
+                                   "skipped": "Workday challenged or throttled this address, or the time budget is spent"}
                 continue
             fetched[c.id] = _fetch_one(c, a, client)
-            refused = fetched[c.id][1] is not None and "429" in str(fetched[c.id][1])
-            wd_refused = wd_refused + 1 if refused else 0
+            err = fetched[c.id][1]
+            if isinstance(err, BotChallengeError):
+                wd_refused = settings.workday_give_up_after   # a bot challenge applies to every tenant: stop now
+            else:
+                wd_refused = wd_refused + 1 if err is not None and "429" in str(err) else 0
             process_batch([(c, a)])
         log.info("process phase done in %.0fs", time.monotonic() - t_proc)
         scan.fetched = sum(r["fetched"] for r in results.values())

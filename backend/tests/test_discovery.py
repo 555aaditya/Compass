@@ -340,12 +340,36 @@ def test_seed_syncs_curated_priority_and_moves_dead_boards(db):
     from app.models import Company
     from app.services.job_discovery.watchlist import VERIFIED
     prio = {v[0]: v for v in VERIFIED}
-    db.add(Company(name="NVIDIA", slug="nvidia", ats="manual", board_token="", priority=5, enabled=False))
+    db.add(Company(name="Groww", slug="groww", ats="manual", board_token="", priority=5, enabled=False))
+    db.add(Company(name="NVIDIA", slug="nvidia", ats="workday", board_token="x|y|z", priority=1, enabled=True))
     db.add(Company(name="Thoughtworks", slug="thoughtworks", ats="greenhouse", board_token="thoughtworks", priority=2,
                    enabled=False, last_error="disabled after 3 failures: HTTP 404"))
     db.commit()
     seed_companies(db)
+    gw = db.scalar(select(Company).where(Company.name == "Groww"))
+    assert (gw.ats, gw.enabled, gw.priority) == (prio["Groww"][1], True, prio["Groww"][4])   # placeholder upgraded, priority synced
     nv = db.scalar(select(Company).where(Company.name == "NVIDIA"))
-    assert (nv.ats, nv.enabled, nv.priority) == ("workday", True, prio["NVIDIA"][4])
+    assert nv.enabled is False and "bot challenge" in nv.last_error                            # Workday tenants switched off
     tw = db.scalar(select(Company).where(Company.name == "Thoughtworks"))
     assert (tw.ats, tw.enabled) == (prio["Thoughtworks"][1], True)           # moved to its working board and re-enabled
+
+
+
+def test_bot_challenge_is_detected_and_stops_workday_at_once(db, wiki, monkeypatch):
+    slept = []
+    monkeypatch.setattr("time.sleep", lambda s: slept.append(s))
+    from app.models import Company
+    from app.services.job_discovery.base import BotChallengeError, get_json
+    challenge = lambda req: httpx.Response(429, headers={"cf-mitigated": "challenge"}, text="<html>")  # noqa: E731
+    with pytest.raises(BotChallengeError):
+        get_json(httpx.Client(transport=httpx.MockTransport(challenge)), "https://x/y")
+    assert slept == []                                                     # never retried
+    sync_wiki(db, wiki, set())
+    for i in range(5):
+        db.add(Company(name=f"WD{i}", slug=f"wd{i}", ats="workday", board_token=f"h{i}.wd5.myworkdayjobs.com|t|S",
+                       enabled=True, priority=3))
+    db.commit()
+    scan = run_scan(db, client=httpx.Client(transport=httpx.MockTransport(challenge)))
+    errors = [k for k, v in scan.source_results.items() if v["error"]]
+    skipped = [k for k, v in scan.source_results.items() if v.get("skipped")]
+    assert len(errors) == 1 and len(skipped) == 4                          # one challenge, the rest are not even tried

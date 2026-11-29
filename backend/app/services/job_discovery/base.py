@@ -34,6 +34,15 @@ class SourceError(Exception):
     pass
 
 
+class BotChallengeError(SourceError):
+    """The site answered with a bot challenge (Cloudflare `cf-mitigated: challenge`). Passing it needs a real browser
+    running the site's JavaScript, so we never retry: slowing down cannot help, and solving it would be evasion."""
+
+
+def challenged(r: httpx.Response) -> bool:
+    return r.headers.get("cf-mitigated", "").lower() == "challenge"
+
+
 class JobSourceAdapter(Protocol):
     name: str
 
@@ -72,7 +81,9 @@ class HostLimiter:
         g = self._group(response.request.url.host)
         with self._lock:
             gap = self._gap.get(g, self._base(g))
-            if response.status_code in (429, 503):
+            if challenged(response):
+                pass   # a bot challenge is not a rate limit: no back-off, the caller stops instead
+            elif response.status_code in (429, 503):
                 ra = response.headers.get("retry-after", "")
                 gap = min(max(gap * 2, float(ra) if ra.isdigit() else 0.0), self.MAX_GAP)
                 self._next[g] = max(self._next.get(g, 0.0), time.monotonic() + gap)
@@ -97,6 +108,8 @@ def get_json(client: httpx.Client, url: str, *, attempts: int = 3, backoff: floa
     for i in range(attempts):
         try:
             r = client.get(url, **kw)
+            if challenged(r):
+                raise BotChallengeError(f"bot challenge (cf-mitigated) from {url}")
             if r.status_code == 429 or r.status_code >= 500:
                 retry_after = r.headers.get("retry-after", "")
                 delay = float(retry_after) if retry_after.isdigit() else backoff * 2 ** i
@@ -120,6 +133,8 @@ def post_json(client: httpx.Client, url: str, body: dict, *, attempts: int = 3, 
     for i in range(attempts):
         try:
             r = client.post(url, json=body)
+            if challenged(r):
+                raise BotChallengeError(f"bot challenge (cf-mitigated) from {url}")
             if r.status_code == 429 or r.status_code >= 500:
                 ra = r.headers.get("retry-after", "")
                 last = SourceError(f"HTTP {r.status_code} from {url}")

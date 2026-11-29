@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Company, Job, JobSource
 from app.services.job_discovery.base import RawJob
 from app.services.job_discovery.text import normalise_title
-from app.services.job_discovery.watchlist import AGGREGATORS, INDIA_MANUAL, MANUAL, VERIFIED
+from app.services.job_discovery.watchlist import AGGREGATORS, INDIA_MANUAL, MANUAL, VERIFIED, WORKDAY_BLOCKED
 
 
 def slugify(s: str) -> str:
@@ -42,6 +42,10 @@ def seed_companies(db: Session) -> int:
     curated = [(*v, True) for v in VERIFIED] + [(*a, True) for a in AGGREGATORS] + [
         (m, "manual", "", "india" if m in INDIA_MANUAL else "global", 5, False) for m in MANUAL]
     rows = curated + _discovered_rows({r[0] for r in curated})
+    for c in have.values():
+        if c.ats == "workday" and c.name in WORKDAY_BLOCKED and c.enabled:
+            c.enabled = False
+            c.last_error = "Workday answers non-browser clients with a Cloudflare bot challenge; use the career link"
     for name, ats, token, region, prio, enabled in rows:
         if name in have:
             c = have[name]
