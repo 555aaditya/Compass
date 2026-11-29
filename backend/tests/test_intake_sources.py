@@ -154,10 +154,10 @@ def test_jooble_careerjet_jsearch():
     cj = ready(CareerjetAdapter(), careerjet_affid="a").fetch("C", "", httpx.Client(transport=httpx.MockTransport(cj_handler)))
     assert seen["referer"]                                                # Careerjet refuses calls without a Referer
     assert cj[0].title == "SDE" and cj[0].posted_at.year == 2026
-    js = ready(JSearchAdapter(), jsearch_api_key="r").fetch("G", "", client_for({"jsearch": {"data": [
+    js = ready(JSearchAdapter(), jsearch_api_key="r").fetch("G", "", client_for({"jsearch.p.rapidapi.com/search-v2": {"data": {"cursor": "x", "jobs": [
         {"job_id": "g1", "job_title": "Software Engineer", "employer_name": "Hooli", "job_apply_link": "https://hooli/1",
          "job_city": "Bengaluru", "job_country": "IN", "job_description": "Build APIs in Python",
-         "job_required_experience": {"no_experience_required": True}, "job_posted_at_datetime_utc": RECENT}]}}))
+         "job_required_experience": {"no_experience_required": True}, "job_posted_at_datetime_utc": RECENT}]}}}))
     assert js[0].company == "Hooli" and "Freshers welcome" in js[0].description_text
 
 
@@ -195,3 +195,23 @@ def test_alert_jobs_flow_through_scan_and_notify(db, wiki, monkeypatch):
     # an alert job is not expired just because the next scan's emails do not mention it
     scan2 = run_scan(db, client=client_for({}))
     assert db.scalar(select(Job).where(Job.title == "Software Engineer I")).active
+
+
+GOOGLE_ALERT = """<table><tr><td><a href="https://notifications.googleapis.com/email/redirect?t=HEADER1">
+Software engineer OR backend developer jobs at Adobe in India</a><div>India</div></td></tr>
+<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=CARD1">
+<div>Backend Engineer</div><div>Globex</div><div>Pune, Maharashtra, India</div><div>via Shine</div><div>22 Oct</div><div>Full-time</div></a></td></tr>
+<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=CARD2">
+<div>Platform Engineer</div><div>Initech</div><div>Bengaluru, Karnataka, India</div><div>via LinkedIn</div></a></td></tr>
+<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=EXPLORE">Explore jobs</a>
+<a href="https://notifications.googleapis.com/email/redirect?t=MANAGE">Manage alerts</a>
+<a href="https://notifications.googleapis.com/email/redirect?t=UNSUB">Unsubscribe</a></td></tr></table>"""
+
+
+def test_google_job_alert_cards_are_read_and_its_own_links_ignored():
+    jobs = parse_alert_html(GOOGLE_ALERT)
+    assert [(j.site, j.title, j.company, j.location) for j in jobs] == [
+        ("google", "Backend Engineer", "Globex", "Pune, Maharashtra, India"),
+        ("google", "Platform Engineer", "Initech", "Bengaluru, Karnataka, India")]
+    again = parse_alert_html(GOOGLE_ALERT.replace("CARD1", "OTHERTOKEN"))
+    assert again[0].job_id == jobs[0].job_id          # same job in a later email keeps its id despite a new redirect token
