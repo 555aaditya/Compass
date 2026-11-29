@@ -15,7 +15,7 @@ jobs:
       WIKI_PATH: ${{ github.workspace }}/quant-journal/V2.0/10-Resume-Wiki
       AUTO_GENERATE_RESUMES: "false"
       SCHEDULER_ENABLED: "false"
-      WORKDAY_PAUSE_SECONDS: "8"
+      WORKDAY_PAUSE_SECONDS: "15"
       WORKDAY_MAX_DETAILS: "30"
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

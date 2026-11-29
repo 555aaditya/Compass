@@ -125,6 +125,8 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                     job.active = False
                     if job.status == "discovered":
                         job.status = "expired"
+            log.info("source %s: fetched %s, kept %s, rejected %s%s", c.name, stat["fetched"], stat["kept"], stat["rejected"],
+                     " (partial: rate limited or capped, continues next scan)" if partial else "")
             c.last_ok_at, c.consecutive_failures, c.last_error = now, 0, None
             db.commit()
         scan.fetched = sum(r["fetched"] for r in results.values())

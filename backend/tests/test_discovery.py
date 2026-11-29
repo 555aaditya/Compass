@@ -249,6 +249,7 @@ def test_workday_is_incremental_and_resumes_after_rate_limit(monkeypatch):
             return httpx.Response(429)
         return httpx.Response(200, json=detail)
     a = WorkdayAdapter()
+    a.cooldown = 0
     a.max_details = 2
     a.stored_ids, a.seen_ids = {"R0"}, {"R1"}
     out = a.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
@@ -261,6 +262,6 @@ def test_workday_is_incremental_and_resumes_after_rate_limit(monkeypatch):
     out2 = a2.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
     assert calls["detail"] == 1 and not a2.partial and "R4" in {j.external_id for j in out2}
     # a 429 on details stops quietly and marks the run partial
-    a3 = WorkdayAdapter(); calls.update(detail=0, limit_after=1)
+    a3 = WorkdayAdapter(); a3.cooldown = 0; calls.update(detail=0, limit_after=1)
     out3 = a3.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
-    assert a3.partial and len(out3) == 1
+    assert a3.partial and len(out3) == 1 and a3._cooldowns == a3.max_cooldowns   # waited and retried, then gave up
