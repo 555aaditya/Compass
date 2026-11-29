@@ -204,3 +204,25 @@ def test_location_field_outranks_anywhere_in_description():
     assert evaluate("Security Engineer", "U.S. Remote", "fresher", NOW, P, remote_flag=True).status == "rejected"
     assert evaluate("Backend Engineer", "Remote - Worldwide", "fresher", NOW, P, remote_flag=True).status == "eligible"
     assert ev("Systems Engineer, APAC Controls Deployment and Service Team", "fresher").status == "rejected"
+
+
+def test_thin_snippets_and_services_firms_rank_lower():
+    from app.services.job_matching.candidate_index import CandidateIndex
+    from app.services.job_matching.eligibility import Eligibility
+    from app.services.job_matching.requirements import Requirement
+    from app.services.job_matching.scoring import score_job
+    idx = CandidateIndex.from_profile({"programming_languages": [{"name": "Python", "level": "deep", "source_path": "s", "verification": "verified"}]})
+    e = Eligibility(); e.experience_min = 0; e.experience_basis = "stated"; e.location_ok = "yes"
+    reqs = [Requirement("Python", "language", "required")]
+    long_desc = "Build Python services. " * 60
+    full = score_job(title="Software Engineer", description=long_desc, posted_at=None, reqs=reqs, elig=e, idx=idx, prefs=P)
+    thin = score_job(title="Software Engineer", description="Python developer needed.", posted_at=None, reqs=reqs, elig=e, idx=idx, prefs=P)
+    svc = score_job(title="Software Engineer", description=long_desc, posted_at=None, reqs=reqs, elig=e, idx=idx, prefs=P, company="Accenture")
+    assert full["score"] > 69 and thin["score"] <= 69 and "short snippet" in " ".join(thin["analysis"]["weaknesses"])
+    assert svc["score"] == round(full["score"] - 15, 1) or svc["score"] == full["score"] - 15
+
+
+def test_misspelled_senior_admin_and_recruiter_titles():
+    for t in ("Principle Engineer for TRS", "Executive | Control-M Administrator / Developer",
+              "Hiring For Leading Companies / Backend Developer Bengaluru", "Backend Developer Jobs in Pune"):
+        assert ev(t, "fresher").status == "rejected", t

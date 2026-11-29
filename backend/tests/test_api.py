@@ -112,3 +112,28 @@ def test_snapshot_contains_jobs_only(client, jobs, db, tmp_path):
     for forbidden in ("notes", "description", "resume", "profile", "analysis", "why", "matches"):
         assert forbidden not in data.lower()
     assert "noindex" in (tmp_path / "site" / "index.html").read_text()
+
+
+def test_snapshot_has_a_source_column(client, jobs, db, tmp_path):
+    from app.models import Job, JobSource
+    from app.snapshot.export import export_snapshot
+    j = db.query(Job).first()
+    db.add(JobSource(job_id=j.id, source="greenhouse", external_id="1", url="https://x")); db.commit()
+    export_snapshot(db, tmp_path / "s", min_score=50)
+    import json
+    rows = json.loads((tmp_path / "s" / "jobs.json").read_text())["jobs"]
+    assert any(r["source"] == "Greenhouse" for r in rows)
+    assert "<th>Source</th>" in (tmp_path / "s" / "index.html").read_text()
+
+
+def test_source_report_counts(db, jobs):
+    from app.models import Job, JobSource
+    from app.services.job_discovery.report import format_report, source_report
+    from app.services.job_matching.preferences import Preferences
+    for j in db.query(Job).all():
+        db.add(JobSource(job_id=j.id, source="careerjet", external_id=str(j.id), url="https://x"))
+    db.add(JobSource(job_id=db.query(Job).first().id, source="jobmail", external_id="linkedin:9", url="https://y"))
+    db.commit()
+    rows = {r["source"]: r for r in source_report(db, Preferences())}
+    assert rows["Careerjet"]["kept"] == 3 and rows["Alert email (Linkedin)"]["unique"] == 0
+    assert "Careerjet" in format_report(list(rows.values()))
