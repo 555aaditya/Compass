@@ -42,7 +42,7 @@ def evaluate_job(db: Session, job: Job, idx: CandidateIndex, prefs: Preferences,
         job.score, job.category, job.analysis, job.score_breakdown = None, "rejected", {}, {}
         return
     res = score_job(title=job.title, description=job.description, posted_at=job.posted_at, reqs=reqs,
-                    elig=e, idx=idx, prefs=prefs)
+                    elig=e, idx=idx, prefs=prefs, company=job.company.name if job.company else "")
     job.score, job.category, job.score_breakdown, job.analysis = (
         res["score"], res["category"], res["breakdown"], res["analysis"])
 
