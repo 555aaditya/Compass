@@ -17,7 +17,7 @@ jobs:
       SCHEDULER_ENABLED: "false"
       WORKDAY_PAUSE_SECONDS: "15"
       WORKDAY_MAX_DETAILS: "30"
-      WORKDAY_TOTAL_MINUTES: "70"
+      WORKDAY_TOTAL_MINUTES: "40"
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
@@ -30,12 +30,16 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
       - run: pip install -r backend/requirements.txt
-      - run: cd backend && python -m app.cli sync > /dev/null && python -m app.cli scan   # sync output hidden: logs are public
+      - timeout-minutes: 90   # a slow Workday phase can never eat the whole job; later steps still run
+        run: cd backend && python -m app.cli sync > /dev/null && python -m app.cli scan   # sync output hidden: logs are public
       - name: Build read-only jobs page (jobs only; no profile, resumes or notes)
+        if: ${{ !cancelled() }}
         run: cd backend && python -m app.cli snapshot --out ../site
-      - uses: actions/upload-pages-artifact@v3
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - name: Save state
+        if: ${{ !cancelled() }}
         uses: actions/cache/save@v4
         with: { path: data/compass.db, key: "state-${{ github.run_id }}" }
   deploy:

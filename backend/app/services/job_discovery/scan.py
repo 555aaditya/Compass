@@ -90,82 +90,94 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                      if (not only or c.name in only) and c.ats in ADAPTERS]
         n_workday = sum(1 for c in companies if c.ats == "workday")
         tasks = [(c, _prepare_adapter(db, c, settings, n_workday)) for c in companies]
-        # phase 1: fetch. Everything except Workday runs in parallel (the shared HostLimiter keeps each host polite);
-        # Workday runs one request at a time afterwards, because it rate-limits per address.
+        # Non-Workday boards are fetched in parallel (the shared HostLimiter keeps each host polite) and processed
+        # straight away, so a slow or throttled Workday phase can never delay or lose their results.
         fetched: dict[int, tuple] = {}
         parallel = [(c, a) for c, a in tasks if a.name != "workday"]
         with ThreadPoolExecutor(max_workers=max(1, settings.scan_workers)) as pool:
             for (c, _), res in zip(parallel, pool.map(lambda t: _fetch_one(t[0], t[1], client), parallel)):
                 fetched[c.id] = res
-        for c, a in tasks:
-            if a.name == "workday":
-                fetched[c.id] = _fetch_one(c, a, client)
-        log.info("fetch phase done in %.0fs for %d boards", time.monotonic() - t_start, len(tasks))
+        log.info("fetch phase done in %.0fs for %d boards", time.monotonic() - t_start, len(parallel))
         t_proc = time.monotonic()
-        # phase 2: process results in priority order (database work stays on this thread)
-        for c, adapter in tasks:
-            raws, exc = fetched[c.id]
-            stat = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {}}
-            results[c.name] = stat
-            if exc is not None:
-                rate_limited = "429" in str(exc)
-                if not rate_limited:
-                    c.consecutive_failures += 1
-                c.last_error = str(exc)
-                stat["error"] = str(exc)
-                log.warning("source %s failed: %s", c.name, exc)
-                if ("HTTP 404" in str(exc) or "HTTP 422" in str(exc)) and c.consecutive_failures >= 3:
-                    c.enabled = False   # the board is gone: stop asking
-                    c.last_error = f"disabled after {c.consecutive_failures} failures: {exc}"
-                db.commit()
-                continue
-            stat["fetched"] = len(raws)
-            partial = bool(getattr(adapter, "partial", False))
-            stat["partial"] = partial
-            if adapter.name == "workday":
-                ids = sorted(adapter.seen_ids | adapter.processed_ids)
-                row = db.get(UserSetting, f"seen:{c.id}")
-                if row is None:
-                    db.add(UserSetting(key=f"seen:{c.id}", value={"ids": ids}))
-                else:
-                    row.value = {"ids": ids}
-            seen_ids: set[int] = set()
-            aggregated = adapter.name in AGGREGATOR_SOURCES
-            for raw in raws:
-                if not raw.url or not raw.title or not raw.company:
-                    continue  # missing required fields: never fabricate
-                e = elig_mod.evaluate(raw.title, raw.location, raw.description_text, raw.posted_at, prefs,
-                                      remote_flag=raw.remote_flag, country=raw.country)
-                if e.status == "rejected":
-                    stat["rejected"] += 1
-                    key = re.sub(r"\d+\+? years.*|\(.*|:.*", "", e.rejections[0]).strip() if e.rejections else "rejected"
-                    stat["reasons"][key] = stat["reasons"].get(key, 0) + 1
+
+        def process_batch(batch):
+            for c, adapter in batch:
+                raws, exc = fetched[c.id]
+                stat = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {}}
+                results[c.name] = stat
+                if exc is not None:
+                    rate_limited = "429" in str(exc)
+                    if not rate_limited:
+                        c.consecutive_failures += 1
+                    c.last_error = str(exc)
+                    stat["error"] = str(exc)
+                    log.warning("source %s failed: %s", c.name, exc)
+                    if ("HTTP 404" in str(exc) or "HTTP 422" in str(exc)) and c.consecutive_failures >= 3:
+                        c.enabled = False   # the board is gone: stop asking
+                        c.last_error = f"disabled after {c.consecutive_failures} failures: {exc}"
+                    db.commit()
                     continue
-                owner = c
-                if aggregated:  # the real employer is a disabled "aggregator" company row, so it is never scanned directly
-                    owner = db.scalar(select(Company).where(Company.name == raw.company))
-                    if owner is None:
-                        owner = Company(name=raw.company, slug=slugify(raw.company), ats="aggregator", board_token="",
-                                        enabled=False, priority=6)
-                        db.add(owner)
-                        db.flush()
-                job, created = upsert_job(db, owner, raw, now)
-                seen_ids.add(job.id)
-                evaluate_job(db, job, idx, prefs, raw.remote_flag, raw.country)
-                stat["kept"] += 1
-                stat["new"] += int(created)
-            # postings that vanished from a successfully fetched board are expired
-            stale_q = (select(Job).join(JobSource).where(JobSource.source == adapter.name, Job.active.is_(True))
-                       if aggregated else select(Job).where(Job.company_id == c.id, Job.active.is_(True)))
-            for job in ([] if partial else db.scalars(stale_q)):   # a partial fetch cannot prove a job disappeared
-                if job.id not in seen_ids:
-                    job.active = False
-                    if job.status == "discovered":
-                        job.status = "expired"
-            log.info("source %s: fetched %s, kept %s, rejected %s%s", c.name, stat["fetched"], stat["kept"], stat["rejected"],
-                     " (partial: rate limited or capped, continues next scan)" if partial else "")
-            c.last_ok_at, c.consecutive_failures, c.last_error = now, 0, None
-            db.commit()
+                stat["fetched"] = len(raws)
+                partial = bool(getattr(adapter, "partial", False))
+                stat["partial"] = partial
+                if adapter.name == "workday":
+                    ids = sorted(adapter.seen_ids | adapter.processed_ids)
+                    row = db.get(UserSetting, f"seen:{c.id}")
+                    if row is None:
+                        db.add(UserSetting(key=f"seen:{c.id}", value={"ids": ids}))
+                    else:
+                        row.value = {"ids": ids}
+                seen_ids: set[int] = set()
+                aggregated = adapter.name in AGGREGATOR_SOURCES
+                for raw in raws:
+                    if not raw.url or not raw.title or not raw.company:
+                        continue  # missing required fields: never fabricate
+                    e = elig_mod.evaluate(raw.title, raw.location, raw.description_text, raw.posted_at, prefs,
+                                          remote_flag=raw.remote_flag, country=raw.country)
+                    if e.status == "rejected":
+                        stat["rejected"] += 1
+                        key = re.sub(r"\d+\+? years.*|\(.*|:.*", "", e.rejections[0]).strip() if e.rejections else "rejected"
+                        stat["reasons"][key] = stat["reasons"].get(key, 0) + 1
+                        continue
+                    owner = c
+                    if aggregated:  # the real employer is a disabled "aggregator" company row, so it is never scanned directly
+                        owner = db.scalar(select(Company).where(Company.name == raw.company))
+                        if owner is None:
+                            owner = Company(name=raw.company, slug=slugify(raw.company), ats="aggregator", board_token="",
+                                            enabled=False, priority=6)
+                            db.add(owner)
+                            db.flush()
+                    job, created = upsert_job(db, owner, raw, now)
+                    seen_ids.add(job.id)
+                    evaluate_job(db, job, idx, prefs, raw.remote_flag, raw.country)
+                    stat["kept"] += 1
+                    stat["new"] += int(created)
+                # postings that vanished from a successfully fetched board are expired
+                stale_q = (select(Job).join(JobSource).where(JobSource.source == adapter.name, Job.active.is_(True))
+                           if aggregated else select(Job).where(Job.company_id == c.id, Job.active.is_(True)))
+                for job in ([] if partial else db.scalars(stale_q)):   # a partial fetch cannot prove a job disappeared
+                    if job.id not in seen_ids:
+                        job.active = False
+                        if job.status == "discovered":
+                            job.status = "expired"
+                log.info("source %s: fetched %s, kept %s, rejected %s%s", c.name, stat["fetched"], stat["kept"], stat["rejected"],
+                         " (partial: rate limited or capped, continues next scan)" if partial else "")
+                c.last_ok_at, c.consecutive_failures, c.last_error = now, 0, None
+                db.commit()
+
+        process_batch(parallel)
+        # Workday rate-limits per address, so it runs one request at a time with a shared time budget, and a circuit
+        # breaker: when several tenants in a row are refused outright, the rest are skipped until the next scan.
+        wd_started, wd_refused = time.monotonic(), 0
+        for c, a in [t for t in tasks if t[1].name == "workday"]:
+            if wd_refused >= settings.workday_give_up_after or time.monotonic() - wd_started > settings.workday_total_minutes * 60:
+                results[c.name] = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {},
+                                   "skipped": "Workday is throttling this address, or the time budget is spent; retried next scan"}
+                continue
+            fetched[c.id] = _fetch_one(c, a, client)
+            refused = fetched[c.id][1] is not None and "429" in str(fetched[c.id][1])
+            wd_refused = wd_refused + 1 if refused else 0
+            process_batch([(c, a)])
         log.info("process phase done in %.0fs", time.monotonic() - t_proc)
         scan.fetched = sum(r["fetched"] for r in results.values())
         scan.new_jobs = sum(r["new"] for r in results.values())

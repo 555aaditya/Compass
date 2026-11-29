@@ -47,9 +47,14 @@ class WorkdayAdapter:
         """Run a request; on a rate limit wait out the cooldown and retry. After too many cooldowns raise SourceError."""
         while True:
             try:
-                return fn()
+                result = fn()
+                self._answered = True
+                return result
             except SourceError as exc:
-                if "429" not in str(exc) or self._cooldowns >= self.max_cooldowns:
+                # Only wait and retry once Workday has answered us this run (a refilling burst limit). A refusal on the
+                # very first request means this address is throttled right now, so give up at once.
+                if ("429" not in str(exc) or self._cooldowns >= self.max_cooldowns or not self._answered
+                        or time.monotonic() - self._started > self.max_seconds):
                     raise
                 self._cooldowns += 1
                 time.sleep(self.cooldown)
@@ -57,8 +62,8 @@ class WorkdayAdapter:
     def fetch(self, company: str, board_token: str, client: httpx.Client) -> list[RawJob]:
         from app.services.job_matching import eligibility
         from app.services.job_matching.preferences import Preferences
-        self.partial, self.processed_ids, self._cooldowns = False, set(), 0
-        started = time.monotonic()
+        self.partial, self.processed_ids, self._cooldowns, self._answered = False, set(), 0, False
+        started = self._started = time.monotonic()
         host, tenant, site = (board_token.split("|") + ["", ""])[:3]
         root = f"https://{host}/wday/cxs/{tenant}/{site}"
         prefs, now = Preferences(), datetime.now(timezone.utc)
