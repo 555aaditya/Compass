@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -82,6 +83,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
     idx = CandidateIndex.from_profile(export_profile(db))
     idx.add_declared(prefs.declared_skills)
     now = datetime.now(timezone.utc)
+    t_start = time.monotonic()
     results: dict[str, dict] = {}
     try:
         companies = [c for c in db.scalars(select(Company).where(Company.enabled.is_(True)).order_by(Company.priority, Company.id))
@@ -98,6 +100,8 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
         for c, a in tasks:
             if a.name == "workday":
                 fetched[c.id] = _fetch_one(c, a, client)
+        log.info("fetch phase done in %.0fs for %d boards", time.monotonic() - t_start, len(tasks))
+        t_proc = time.monotonic()
         # phase 2: process results in priority order (database work stays on this thread)
         for c, adapter in tasks:
             raws, exc = fetched[c.id]
@@ -162,6 +166,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                      " (partial: rate limited or capped, continues next scan)" if partial else "")
             c.last_ok_at, c.consecutive_failures, c.last_error = now, 0, None
             db.commit()
+        log.info("process phase done in %.0fs", time.monotonic() - t_proc)
         scan.fetched = sum(r["fetched"] for r in results.values())
         scan.new_jobs = sum(r["new"] for r in results.values())
         scan.eligible = sum(r["kept"] for r in results.values())

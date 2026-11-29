@@ -156,11 +156,16 @@ matching and missing skills, and the work that supports it.
 
 | Source | Boards | Notes |
 |---|---:|---|
-| Greenhouse, Lever, Ashby, SmartRecruiters | 99 | Public job-board APIs, one request per company, retry with backoff |
+| Greenhouse, Lever, Ashby, SmartRecruiters | 192 | Public job-board APIs, one request per company, retry with backoff |
 | Amazon, Atlassian, JPMorgan Chase | 3 | Their own public career feeds (JPMorgan via its Oracle HCM feed) |
+| Workday | 29 | Scanned slowly and in resumable steps (see below). Three tenants are verified; the rest are unverified and disable themselves after three 404s |
 | Remotive, Remote OK, Jobicy | 3 | Remote-job feeds naming India or worldwide. Credited and linked, and kept off the public page per their terms |
 | Blocked or no public feed | 28 | Google, Microsoft, Adobe, Salesforce, Oracle, NVIDIA, Uber, Intuit, Flipkart, PhonePe and others. Workday sites answer non-browser clients with HTTP 429, and Compass does not evade that. The dashboard links to a pre-filtered search for each |
 | Manual leads | any | `POST /api/jobs/manual` scores a posting you found elsewhere |
+
+Boards are found automatically: `python3 scripts/resume.py discover` probes the Y Combinator companies that hire remotely or in India plus `config/company_names.txt` (yours to edit), keeps boards with India or remote-friendly postings, and writes `config/boards.json`. A board that returns 404 three times is disabled automatically.
+
+Throttling: every request goes through one shared per-host limiter (a minimum gap per host, doubled on HTTP 429/503, Retry-After honoured, eased back after successes). Boards are fetched in parallel across hosts, and Workday, which rate-limits per address, runs one request at a time with a time budget and resumes where it stopped on the next scan.
 
 LinkedIn and X are not scraped: LinkedIn forbids it and X's API is paid. Add companies, change priorities and watch
 per-source health in Settings.
