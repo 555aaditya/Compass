@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     adzuna_app_key: str = ""
     jooble_api_key: str = ""
     careerjet_affid: str = ""
+    careerjet_referer: str = "https://555aaditya.github.io/Compass/"   # Careerjet rejects calls without a Referer
     jsearch_api_key: str = ""          # RapidAPI key for JSearch (Google for Jobs data); paid beyond the free tier
     adzuna_max_requests: int = 20      # requests per scan; scans run twice a day
     jooble_max_requests: int = 10
