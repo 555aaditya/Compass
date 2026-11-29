@@ -74,6 +74,9 @@ class WorkdayAdapter:
                         applied = {f["facetParameter"]: [v["id"]]}
             offset = 0
             while offset < self.MAX:
+                if time.monotonic() - started > self.max_seconds:
+                    self.partial = True      # out of time budget: what we listed so far is processed, the rest next scan
+                    break
                 self._wait()
                 d = post({"appliedFacets": applied, "limit": self.PAGE, "offset": offset, "searchText": "" if applied else "India"})
                 page = d.get("jobPostings", [])
