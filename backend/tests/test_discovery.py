@@ -334,3 +334,18 @@ def test_workday_circuit_breaker_skips_the_rest_and_never_blocks_other_boards(db
     skipped = [k for k, v in res.items() if k.startswith("WD") and v.get("skipped")]
     assert len(refused) == 3 and len(skipped) == 3                                   # gave up after 3 in a row
     assert not any(x >= 60 for x in slept)                                           # no 75 s cooldowns on a first-request 429
+
+
+def test_seed_syncs_curated_priority_and_moves_dead_boards(db):
+    from app.models import Company
+    from app.services.job_discovery.watchlist import VERIFIED
+    prio = {v[0]: v for v in VERIFIED}
+    db.add(Company(name="NVIDIA", slug="nvidia", ats="manual", board_token="", priority=5, enabled=False))
+    db.add(Company(name="Thoughtworks", slug="thoughtworks", ats="greenhouse", board_token="thoughtworks", priority=2,
+                   enabled=False, last_error="disabled after 3 failures: HTTP 404"))
+    db.commit()
+    seed_companies(db)
+    nv = db.scalar(select(Company).where(Company.name == "NVIDIA"))
+    assert (nv.ats, nv.enabled, nv.priority) == ("workday", True, prio["NVIDIA"][4])
+    tw = db.scalar(select(Company).where(Company.name == "Thoughtworks"))
+    assert (tw.ats, tw.enabled) == (prio["Thoughtworks"][1], True)           # moved to its working board and re-enabled
