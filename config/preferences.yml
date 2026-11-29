@@ -15,6 +15,19 @@ skills:
   # A job that REQUIRES one of these loses 10 points each (it is never hidden).
   avoid: []
 
+# Keyword searches sent to Adzuna, Jooble, Careerjet and JSearch (location is always India).
+search_queries:
+  - software engineer
+  - software developer
+  - backend developer
+  - full stack developer
+  - data engineer
+  - python developer
+  - java developer
+  - sde
+  - graduate engineer trainee
+  - machine learning engineer
+
 # Optional, defaults shown:
 # freshness_days: 14          # 7, 14, 30 or 60
 # min_match_score: 70         # alert threshold
