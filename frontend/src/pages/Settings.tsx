@@ -45,6 +45,8 @@ export default function Settings() {
           <label><input type="checkbox" checked={!!p.include_internships} onChange={(e) => setP({ ...p, include_internships: e.target.checked })} /> include internships</label>
         </div>
         <p className="text-xs text-slate-500">These can also live in <code>config/preferences.yml</code>. Values saved here override the file.</p>
+        <label className="block">Search queries for the job-search APIs (comma separated, location is India)
+          <textarea className="input mt-1 w-full" rows={2} value={(p.search_queries ?? []).join(", ")} onChange={(e) => setP({ ...p, search_queries: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>
         <label className="block">Target roles (comma separated)
           <textarea className="input mt-1 w-full" rows={3} value={(p.target_roles ?? []).join(", ")} onChange={(e) => setP({ ...p, target_roles: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></label>
         <label className="block">Score weights (must sum to a meaningful total; default 100)

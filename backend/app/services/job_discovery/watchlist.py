@@ -113,6 +113,11 @@ AGGREGATORS = [  # (name, source, token, region, priority): remote roles that na
     ("Remotive (remote jobs)", "remotive", "software-dev", "global", 4),
     ("Remote OK (remote jobs)", "remoteok", "", "global", 4),
     ("Jobicy (remote jobs)", "jobicy", "dev", "global", 4),
+    ("Job alert emails", "jobmail", "", "india", 1),
+    ("Adzuna (job search)", "adzuna", "", "india", 3),
+    ("Jooble (job search)", "jooble", "", "india", 3),
+    ("Careerjet (job search)", "careerjet", "", "india", 3),
+    ("Google for Jobs via JSearch", "jsearch", "", "india", 3),
 ]
 WORKDAY_BLOCKED = {"NVIDIA", "Adobe", "Salesforce", "Walmart Global Tech", "Mastercard", "PayPal", "Capital One", "Wells Fargo", "Citi", "American Express", "Barclays", "Visa", "Dell", "Qualcomm", "Autodesk", "Workday", "Morgan Stanley", "BlackRock", "Micron", "Thomson Reuters", "Honeywell", "Cisco", "ServiceNow", "Intel", "AMD", "HPE", "Red Hat", "Zoom", "Nutanix"}
 MANUAL = [

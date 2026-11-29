@@ -29,6 +29,25 @@ class Settings(BaseSettings):
 
     github_token: str = ""
 
+    # job-search APIs (all optional; a source without its key is skipped)
+    adzuna_app_id: str = ""
+    adzuna_app_key: str = ""
+    jooble_api_key: str = ""
+    careerjet_affid: str = ""
+    jsearch_api_key: str = ""          # RapidAPI key for JSearch (Google for Jobs data); paid beyond the free tier
+    adzuna_max_requests: int = 20      # requests per scan; scans run twice a day
+    jooble_max_requests: int = 10
+    careerjet_max_requests: int = 10
+    jsearch_max_requests: int = 3      # keep inside the free monthly quota
+
+    # job-alert mailbox (IMAP). Read-only: nothing is deleted or marked.
+    jobmail_imap_host: str = ""
+    jobmail_imap_port: int = 993
+    jobmail_user: str = ""
+    jobmail_password: str = ""
+    jobmail_folder: str = "INBOX"
+    jobmail_days: int = 14
+
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     smtp_host: str = ""
@@ -62,7 +81,8 @@ class Settings(BaseSettings):
         return v if v.is_absolute() else (REPO_ROOT / v).resolve()
 
     def redacted(self) -> dict:
-        secret = {"github_token", "telegram_bot_token", "email_password", "whatsapp_access_token"}
+        secret = {"github_token", "telegram_bot_token", "email_password", "whatsapp_access_token", "adzuna_app_key",
+                  "jooble_api_key", "jsearch_api_key", "jobmail_password", "careerjet_affid"}
         out = {}
         for k, v in self.model_dump().items():
             out[k] = ("***" if v else "") if k in secret else str(v) if isinstance(v, Path) else v

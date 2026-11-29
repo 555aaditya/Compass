@@ -8,7 +8,7 @@ from app.services.job_discovery.base import RawJob, get_json
 from app.services.job_discovery.greenhouse import parse_dt
 from app.services.job_discovery.text import html_to_text
 
-AGGREGATOR_SOURCES = {"remotive", "remoteok", "jobicy"}
+AGGREGATOR_SOURCES = {"remotive", "remoteok", "jobicy", "jobmail", "adzuna", "jooble", "careerjet", "jsearch"}
 
 
 class RemotiveAdapter:

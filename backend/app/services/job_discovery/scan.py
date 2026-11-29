@@ -5,7 +5,7 @@ import logging
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from sqlalchemy import select
@@ -16,6 +16,7 @@ from app.models import Company, Job, JobSkill, JobSource, ScanHistory, UserSetti
 from app.services.candidate_profile.sync import export_profile
 from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
 from app.services.job_discovery.base import BotChallengeError, SourceError, make_client
+from app.services.job_discovery.store import canonical_company
 from app.services.job_discovery.store import slugify
 from app.services.job_discovery.registry import ADAPTERS
 from app.services.job_discovery.store import upsert_job
@@ -52,6 +53,8 @@ def _prepare_adapter(db: Session, c: Company, settings, n_workday: int):
     if proto is None:
         return None
     adapter = type(proto)()
+    if hasattr(adapter, "load_state"):   # query feeds and the mailbox read their keys, queries and progress here
+        adapter.load_state(db, settings, load_preferences(db))
     if adapter.name == "workday":   # incremental state: what is stored, and what was already judged
         adapter.pause, adapter.max_details = settings.workday_pause_seconds, settings.workday_max_details
         adapter.max_seconds = max(120.0, settings.workday_total_minutes * 60 / max(n_workday, 1))
@@ -140,26 +143,32 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                         stat["reasons"][key] = stat["reasons"].get(key, 0) + 1
                         continue
                     owner = c
-                    if aggregated:  # the real employer is a disabled "aggregator" company row, so it is never scanned directly
-                        owner = db.scalar(select(Company).where(Company.name == raw.company))
-                        if owner is None:
-                            owner = Company(name=raw.company, slug=slugify(raw.company), ats="aggregator", board_token="",
-                                            enabled=False, priority=6)
-                            db.add(owner)
-                            db.flush()
+                    if aggregated:  # the real employer: an existing company when the name matches, else a disabled row
+                        owner = canonical_company(db, raw.company)
                     job, created = upsert_job(db, owner, raw, now)
                     seen_ids.add(job.id)
                     evaluate_job(db, job, idx, prefs, raw.remote_flag, raw.country)
                     stat["kept"] += 1
                     stat["new"] += int(created)
-                # postings that vanished from a successfully fetched board are expired
-                stale_q = (select(Job).join(JobSource).where(JobSource.source == adapter.name, Job.active.is_(True))
-                           if aggregated else select(Job).where(Job.company_id == c.id, Job.active.is_(True)))
-                for job in ([] if partial else db.scalars(stale_q)):   # a partial fetch cannot prove a job disappeared
-                    if job.id not in seen_ids:
-                        job.active = False
-                        if job.status == "discovered":
-                            job.status = "expired"
+                if hasattr(adapter, "save_state"):
+                    adapter.save_state(db)
+                if aggregated:
+                    # search feeds and alert emails return a sample, so absence proves nothing: expire by age instead
+                    cutoff = now - timedelta(days=prefs.freshness_days)
+                    for job in db.scalars(select(Job).join(JobSource).where(JobSource.source == adapter.name,
+                                                                         Job.active.is_(True))):
+                        last = job.last_seen_at if job.last_seen_at.tzinfo else job.last_seen_at.replace(tzinfo=timezone.utc)
+                        if last < cutoff:
+                            job.active = False
+                            if job.status == "discovered":
+                                job.status = "expired"
+                else:
+                    # postings that vanished from a successfully fetched board are expired
+                    for job in ([] if partial else db.scalars(select(Job).where(Job.company_id == c.id, Job.active.is_(True)))):
+                        if job.id not in seen_ids:   # a partial fetch cannot prove a job disappeared
+                            job.active = False
+                            if job.status == "discovered":
+                                job.status = "expired"
                 log.info("source %s: fetched %s, kept %s, rejected %s%s", c.name, stat["fetched"], stat["kept"], stat["rejected"],
                          " (partial: rate limited or capped, continues next scan)" if partial else "")
                 c.last_ok_at, c.consecutive_failures, c.last_error = now, 0, None

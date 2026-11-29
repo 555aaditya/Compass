@@ -28,11 +28,16 @@ class Preferences:
     include_uncertain: bool = True   # keep uncertain jobs visible (flagged), never notify on them
     india_locations: list = field(default_factory=lambda: list(INDIA_CITIES))
     target_roles: list = field(default_factory=lambda: [
-        "software development engineer", "sde", "software engineer", "backend engineer", "full stack",
+        "software development engineer", "sde", "software engineer", "backend engineer", "backend developer", "full stack",
         "fullstack", "python developer", "java developer", "data engineer", "platform engineer",
         "developer tools", "devtools", "developer experience", "ai engineer", "ml engineer",
         "machine learning engineer", "research engineer", "member of technical staff", "software developer",
-        "application developer", "associate software", "site reliability", "devops engineer",
+        "application developer", "associate software", "data developer", "etl developer", "graduate engineer trainee", "site reliability", "devops engineer",
+    ])
+    # keyword searches for the job-search APIs (Adzuna, Jooble, Careerjet, JSearch); location is always India
+    search_queries: list = field(default_factory=lambda: [
+        "software engineer", "software developer", "backend developer", "full stack developer", "data engineer",
+        "python developer", "java developer", "sde", "graduate engineer trainee", "machine learning engineer",
     ])
     notification_channels: dict = field(default_factory=lambda: {"telegram": True, "email": False, "whatsapp": False})
     daily_notification_limit: int = 10
@@ -49,7 +54,7 @@ class Preferences:
         data = {"max_experience_years": exp.get("max_years"), "min_experience_years": exp.get("min_years"),
                 "declared_skills": sk.get("declared"), "target_skills": sk.get("target"), "avoid_skills": sk.get("avoid"),
                 "freshness_days": raw.get("freshness_days"), "min_match_score": raw.get("min_match_score"),
-                "include_internships": raw.get("include_internships"), "max_jobs_per_company": raw.get("max_jobs_per_company")}
+                "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company")}
         return cls.from_dict({k: v for k, v in data.items() if v is not None})
 
     @classmethod

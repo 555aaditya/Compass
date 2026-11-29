@@ -20,6 +20,15 @@ jobs:
       WORKDAY_TOTAL_MINUTES: "40"
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      # optional sources: each is skipped until its secret exists
+      JOBMAIL_IMAP_HOST: ${{ secrets.JOBMAIL_IMAP_HOST }}
+      JOBMAIL_USER: ${{ secrets.JOBMAIL_USER }}
+      JOBMAIL_PASSWORD: ${{ secrets.JOBMAIL_PASSWORD }}
+      ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+      ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+      CAREERJET_AFFID: ${{ secrets.CAREERJET_AFFID }}
+      JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4          # PRIVATE wiki: needs a fine-grained PAT (Contents: read) in QUANT_JOURNAL_TOKEN

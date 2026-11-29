@@ -99,3 +99,33 @@ def upsert_job(db: Session, company: Company, raw: RawJob, now: datetime | None 
     else:
         src.seen_at, src.url = now, raw.url
     return job, created
+
+
+_SUFFIXES = re.compile(r"\b(private|pvt|limited|ltd|llc|llp|inc|incorporated|corp|corporation|co|gmbh|plc|"
+                       r"technologies|technology|tech|solutions|services|software|labs|india|global|group|the|development|centres?|centers?|"
+                       r"private limited|operations|systems|consulting|digital)\b\.?", re.I)
+
+
+def company_key(name: str) -> str:
+    """'Amazon Development Centre (India) Pvt. Ltd.' and 'Amazon' compare equal enough: drop legal and filler words."""
+    n = re.sub(r"\(.*?\)", " ", name.lower())
+    n = _SUFFIXES.sub(" ", n)
+    return re.sub(r"[^a-z0-9]+", "", n) or re.sub(r"[^a-z0-9]+", "", name.lower())
+
+
+def canonical_company(db: Session, name: str) -> Company:
+    """Match an employer named by a feed or an email to a company we already track, so the same job from two sources
+    becomes one record; otherwise create a disabled row (it is never scanned directly)."""
+    name = re.sub(r"\s+", " ", name).strip()[:200]
+    exact = db.scalar(select(Company).where(Company.name == name))
+    if exact:
+        return exact
+    key = company_key(name)
+    if len(key) >= 3:
+        for c in db.scalars(select(Company)):
+            if company_key(c.name) == key:
+                return c
+    c = Company(name=name, slug=slugify(name), ats="aggregator", board_token="", enabled=False, priority=6)
+    db.add(c)
+    db.flush()
+    return c
