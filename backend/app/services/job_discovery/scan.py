@@ -47,6 +47,20 @@ def evaluate_job(db: Session, job: Job, idx: CandidateIndex, prefs: Preferences,
         res["score"], res["category"], res["breakdown"], res["analysis"])
 
 
+def recheck_stored(db: Session, prefs: Preferences) -> int:
+    """Re-check every listed job against the current rules on each scan. It can only take jobs out: a job a source
+    never lists again (an alert email is read once) must not keep a verdict made under older rules or go stale."""
+    n = 0
+    for job in db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility != "rejected")):
+        e = elig_mod.evaluate(job.title, job.location, job.description, job.posted_at, prefs)
+        if e.status == "rejected":
+            job.eligibility, job.eligibility_reasons = "rejected", e.reasons
+            job.score, job.category, job.analysis, job.score_breakdown = None, "rejected", {}, {}
+            n += 1
+    db.commit()
+    return n
+
+
 def _prepare_adapter(db: Session, c: Company, settings, n_workday: int):
     """A fresh adapter per company (adapters hold per-run state, and fetches run in threads)."""
     proto = ADAPTERS.get(c.ats)
@@ -199,7 +213,8 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
             else:
                 wd_refused = wd_refused + 1 if err is not None and "429" in str(err) else 0
             process_batch([(c, a)])
-        log.info("process phase done in %.0fs", time.monotonic() - t_proc)
+        removed = recheck_stored(db, prefs)
+        log.info("process phase done in %.0fs; %d stored jobs no longer pass the current rules", time.monotonic() - t_proc, removed)
         scan.fetched = sum(r["fetched"] for r in results.values())
         scan.new_jobs = sum(r["new"] for r in results.values())
         scan.eligible = sum(r["kept"] for r in results.values())
