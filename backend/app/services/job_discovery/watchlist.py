@@ -7,6 +7,11 @@ supported board is found later.
 # (name, ats, board_token, region, priority)
 VERIFIED = [
     ("Amazon", "amazon", "IND", "india", 1),
+    # Workday: scanned slowly and incrementally (see workday.py). NVIDIA's feed answered once; Adobe and Salesforce are
+    # unverified guesses of their tenant names and will simply report a failed source if wrong.
+    ("NVIDIA", "workday", "nvidia.wd5.myworkdayjobs.com|nvidia|NVIDIAExternalCareerSite", "india", 1),
+    ("Adobe", "workday", "adobe.wd5.myworkdayjobs.com|adobe|external_experienced", "india", 1),
+    ("Salesforce", "workday", "salesforce.wd12.myworkdayjobs.com|salesforce|External_Career_Site", "india", 1),
     ("JPMorgan Chase", "oraclehcm", "jpmc.fa.oraclecloud.com|CX_1001|300000000289360", "india", 1),
     ("Atlassian", "atlassian", "", "india", 1),
     ("Razorpay", "greenhouse", "razorpaysoftwareprivatelimited", "india", 1),
@@ -115,7 +120,7 @@ AGGREGATORS = [  # (name, source, token, region, priority): remote roles that na
     ("Jobicy (remote jobs)", "jobicy", "dev", "global", 4),
 ]
 MANUAL = [
-    "Google", "Microsoft", "Adobe", "Salesforce", "Oracle", "NVIDIA", "Uber", "Intuit",
+    "Google", "Microsoft", "Oracle", "Uber", "Intuit",
     "Flipkart", "PhonePe", "Zomato", "Zepto", "Postman", "BrowserStack", "Zoho", "Juspay",
     "Chargebee", "Hasura",
 ]

@@ -269,7 +269,7 @@ def put_prefs(body: dict, db: Session = Depends(get_db)):
 
 class CompanyIn(BaseModel):
     name: str
-    ats: str = Field(pattern="^(greenhouse|lever|ashby|manual)$")
+    ats: str = Field(pattern="^(greenhouse|lever|ashby|smartrecruiters|workday|oraclehcm|manual)$")
     board_token: str = ""
     region: str = "global"
     priority: int = Field(5, ge=1, le=10)

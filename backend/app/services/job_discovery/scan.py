@@ -9,7 +9,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Company, Job, JobSkill, JobSource, ScanHistory
+from app.core.config import get_settings
+from app.models import Company, Job, JobSkill, JobSource, ScanHistory, UserSetting
 from app.services.candidate_profile.sync import export_profile
 from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
 from app.services.job_discovery.base import SourceError, make_client
@@ -49,6 +50,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
     db.commit()
     own_client = client is None
     client = client or make_client()
+    settings = get_settings()
     prefs = load_preferences(db)
     idx = CandidateIndex.from_profile(export_profile(db))
     idx.add_declared(prefs.declared_skills)
@@ -64,6 +66,13 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                 continue
             stat = {"fetched": 0, "new": 0, "kept": 0, "rejected": 0, "error": None, "reasons": {}}
             results[c.name] = stat
+            seen_key = f"seen:{c.id}"
+            if adapter.name == "workday":   # incremental state: what is stored, and what was already judged
+                adapter.pause, adapter.max_details = settings.workday_pause_seconds, settings.workday_max_details
+                adapter.stored_ids = set(db.scalars(select(JobSource.external_id).join(Job).where(
+                    Job.company_id == c.id, JobSource.source == "workday")))
+                row = db.get(UserSetting, seen_key)
+                adapter.seen_ids = set(row.value.get("ids", [])) if row else set()
             try:
                 raws = adapter.fetch(c.name, c.board_token, client)
             except SourceError as exc:
@@ -74,6 +83,15 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                 db.commit()
                 continue
             stat["fetched"] = len(raws)
+            partial = bool(getattr(adapter, "partial", False))
+            stat["partial"] = partial
+            if adapter.name == "workday":
+                ids = sorted(adapter.seen_ids | adapter.processed_ids)
+                row = db.get(UserSetting, seen_key)
+                if row is None:
+                    db.add(UserSetting(key=seen_key, value={"ids": ids}))
+                else:
+                    row.value = {"ids": ids}
             seen_ids: set[int] = set()
             aggregated = adapter.name in AGGREGATOR_SOURCES
             for raw in raws:
@@ -102,7 +120,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
             # postings that vanished from a successfully fetched board are expired
             stale_q = (select(Job).join(JobSource).where(JobSource.source == adapter.name, Job.active.is_(True))
                        if aggregated else select(Job).where(Job.company_id == c.id, Job.active.is_(True)))
-            for job in db.scalars(stale_q):
+            for job in ([] if partial else db.scalars(stale_q)):   # a partial fetch cannot prove a job disappeared
                 if job.id not in seen_ids:
                     job.active = False
                     if job.status == "discovered":

@@ -231,3 +231,36 @@ def test_workday_adapter_filters_country_and_prefilters_titles(monkeypatch):
     out = WorkdayAdapter().fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
     assert [j.external_id for j in out] == ["R1"] and "Python" in out[0].description_text
     assert bodies[1]["appliedFacets"] == {"locationCountry": ["IND1"]}
+
+
+def test_workday_is_incremental_and_resumes_after_rate_limit(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    from app.services.job_discovery.workday import WorkdayAdapter
+    jobs = [{"title": f"Software Engineer I {i}", "externalPath": f"/job/P/J{i}", "locationsText": "Pune, India",
+             "postedOn": "Posted Today", "bulletFields": [f"R{i}"]} for i in range(5)]
+    listing = {"total": 5, "facets": [], "jobPostings": jobs}
+    detail = {"jobPostingInfo": {"jobDescription": "<p>Python 0-2 years of experience</p>", "location": "Pune, India"}}
+    calls = {"detail": 0, "limit_after": None}
+    def h(req):
+        if req.method == "POST":
+            return httpx.Response(200, json=listing)
+        calls["detail"] += 1
+        if calls["limit_after"] and calls["detail"] > calls["limit_after"]:
+            return httpx.Response(429)
+        return httpx.Response(200, json=detail)
+    a = WorkdayAdapter()
+    a.max_details = 2
+    a.stored_ids, a.seen_ids = {"R0"}, {"R1"}
+    out = a.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
+    # R0 kept alive with no detail request, R1 skipped, R2 and R3 fetched (cap 2), R4 left for the next scan
+    assert sorted(j.external_id for j in out) == ["R0", "R2", "R3"] and calls["detail"] == 2 and a.partial
+    assert a.processed_ids == {"R2", "R3"} and out[0].description_text == ""
+    # next scan resumes with the rest
+    a2 = WorkdayAdapter(); a2.max_details = 5; a2.stored_ids, a2.seen_ids = {"R0", "R2", "R3"}, {"R1"}
+    calls["detail"] = 0
+    out2 = a2.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
+    assert calls["detail"] == 1 and not a2.partial and "R4" in {j.external_id for j in out2}
+    # a 429 on details stops quietly and marks the run partial
+    a3 = WorkdayAdapter(); calls.update(detail=0, limit_after=1)
+    out3 = a3.fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
+    assert a3.partial and len(out3) == 1
