@@ -113,6 +113,12 @@ roles:
 # Any posting that is still active counts. 365 is the practical "no age limit": search feeds cannot prove a job is still
 # open, so they expire entries by this age, and a much larger value would keep dead listings forever.
 freshness_days: 365
+# Relocation mode: roles outside India count when the posting offers relocation or visa sponsorship
+# (for example "we'll help get you there and cover housing"). They are labelled "relocation offered".
+relocation:
+  enabled: true
+  countries: []        # empty = any country; or list some, e.g. [Germany, Netherlands, Singapore]
+
 # No alert threshold: every eligible job can alert (daily_notification_limit still caps messages per day).
 min_match_score: 0
 include_internships: false
