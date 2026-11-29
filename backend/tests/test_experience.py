@@ -163,3 +163,44 @@ def test_bank_style_titles():
               "Data Management Financial Controller-Analyst", "Lead Software Engineer", "Software Engineer III - Python"):
         assert ev(t, "fresher").status == "rejected", t
     assert ev("Software Engineer I - Java", "fresher").status == "eligible"
+
+
+def test_irrelevant_titles_from_the_public_page_are_rejected():
+    for t in ("Associate - Creative Technologist", "Clinical Genomics Scientist, Prenatal (Part-Time Contractor)",
+              "Android Mobile Software Engineer (Milan)", "Developer Engagement Team  (Contract)",
+              "Software Engineer (Contract)", "Backend Developer - Freelance"):
+        assert ev(t, "fresher").status == "rejected", t
+    for t in ("Data Scientist", "Applied Scientist I", "Software Engineer (Bengaluru)", "Backend Engineer (Remote, India)"):
+        assert ev(t, "fresher").status == "eligible", t
+
+
+def test_employer_department_label_decides_ambiguous_titles():
+    from app.services.job_discovery.base import with_department
+    assert ev("Associate", with_department("fresher", "Marketing")).status == "rejected"
+    assert ev("Technology Analyst", with_department("fresher", "Sales Enablement")).status == "rejected"
+    assert ev("Software Engineer", with_department("fresher", "Engineering")).status == "eligible"
+    assert ev("Software Engineer", with_department("fresher", "Data & Analytics", "Customer Experience")).status == "eligible"  # has a tech word
+    assert with_department("x", None, "") == "x"
+
+
+def test_remote_flag_with_foreign_location_and_india_only_in_office_list():
+    desc = "We have offices in Sunnyvale, Toronto and Bangalore. This role is hybrid."
+    assert evaluate("Software Engineer", "Sunnyvale, CA", desc, NOW, P, remote_flag=True, country="United States").status == "rejected"
+    assert evaluate("Software Engineer", "Remote", "Fully remote, open to candidates in India.", NOW, P, remote_flag=True).status != "rejected"
+    assert evaluate("Software Engineer", "United States; Canada; India", "fresher", NOW, P, remote_flag=True).location_ok == "yes"
+
+
+def test_more_level_and_hardware_titles():
+    for t in ("Software Engineer 3 - Enterprise Architecture", "Intermediate Backend Engineer, India", "Software Engineer 2, Managed Gateways",
+              "Optical Network Development Engineer", "SoC Validation Engineer", "Design Verification Engineer", "DCEO Engineer, DCEO",
+              "Controls Engineer, Controls Deployment and Service", "Wireless Network Development Engineer"):
+        assert ev(t, "fresher").status == "rejected", t
+    assert ev("Software Engineer I", "fresher").status == "eligible"
+
+
+def test_location_field_outranks_anywhere_in_description():
+    desc = "Work from anywhere in North America. Remote-first."
+    assert evaluate("Product Engineer", "North America", desc, NOW, P, remote_flag=True).status == "rejected"
+    assert evaluate("Security Engineer", "U.S. Remote", "fresher", NOW, P, remote_flag=True).status == "rejected"
+    assert evaluate("Backend Engineer", "Remote - Worldwide", "fresher", NOW, P, remote_flag=True).status == "eligible"
+    assert ev("Systems Engineer, APAC Controls Deployment and Service Team", "fresher").status == "rejected"
