@@ -10,13 +10,14 @@ concurrency: { group: scan, cancel-in-progress: false }
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 50   # Workday companies are scanned slowly on purpose
+    timeout-minutes: 120   # Workday companies are scanned slowly on purpose
     env:
       WIKI_PATH: ${{ github.workspace }}/quant-journal/V2.0/10-Resume-Wiki
       AUTO_GENERATE_RESUMES: "false"
       SCHEDULER_ENABLED: "false"
       WORKDAY_PAUSE_SECONDS: "15"
       WORKDAY_MAX_DETAILS: "30"
+      WORKDAY_TOTAL_MINUTES: "70"
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
