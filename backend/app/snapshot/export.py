@@ -29,7 +29,7 @@ fetch("jobs.json").then(r=>r.json()).then(d=>{D=d;$("meta").textContent=`Snapsho
 </script></body></html>"""
 
 
-def export_snapshot(db: Session, out_dir: Path, min_score: float = 40, per_company: int = 6) -> int:
+def export_snapshot(db: Session, out_dir: Path, min_score: float = 55, per_company: int = 6) -> int:
     jobs = db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility.in_(["eligible", "uncertain"]),
                                         Job.score >= min_score).order_by(Job.score.desc())).all()
     from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES  # their terms forbid republishing
