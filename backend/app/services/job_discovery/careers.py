@@ -55,3 +55,49 @@ class AtlassianAdapter:
                               description_html=html, description_text=html_to_text(html), posted_at=posted,
                               remote_flag=True if any("Remote" in l for l in locs) else None))
         return out
+
+
+class OracleHcmAdapter:
+    """Oracle Cloud HCM career sites (JPMorgan Chase and others): the public REST feed the careers page itself calls.
+    board_token = "host|siteNumber|locationId", e.g. "jpmc.fa.oraclecloud.com|CX_1001|300000000289360" (India).
+    The list is pre-filtered with the eligibility rules so only plausible postings cost a detail request."""
+    name = "oraclehcm"
+    PAGE, MAX = 50, 400
+
+    def fetch(self, company: str, board_token: str, client: httpx.Client) -> list[RawJob]:
+        from app.services.job_matching import eligibility
+        from app.services.job_matching.preferences import Preferences
+        host, site, loc = (board_token.split("|") + ["", ""])[:3]
+        base = f"https://{host}/hcmRestApi/resources/latest"
+        prefs, reqs, offset = Preferences(), [], 0
+        while offset < self.MAX:
+            finder = f"findReqs;siteNumber={site},limit={self.PAGE},offset={offset},sortBy=POSTING_DATES_DESC" + (f",locationId={loc}" if loc else "")
+            item = (get_json(client, f"{base}/recruitingCEJobRequisitions",
+                             params={"onlyData": "true", "expand": "requisitionList", "finder": finder}).get("items") or [{}])[0]
+            page = item.get("requisitionList", [])
+            reqs += page
+            offset += self.PAGE
+            if len(page) < self.PAGE or offset >= item.get("TotalJobsCount", 0):
+                break
+        out = []
+        for r in reqs:
+            location = r.get("PrimaryLocation") or ""
+            try:
+                posted = datetime.strptime(r.get("PostedDate", ""), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            except ValueError:
+                posted = None
+            if eligibility.evaluate(r.get("Title", ""), location, "", posted, prefs, None, r.get("PrimaryLocationCountry", "")).status == "rejected":
+                continue
+            desc = ""
+            try:
+                d = (get_json(client, f"{base}/recruitingCEJobRequisitionDetails", attempts=2,
+                              params={"onlyData": "true", "finder": f'ById;Id="{r["Id"]}",siteNumber={site}'}).get("items") or [{}])[0]
+                desc = "\n\n".join(h + html_to_text(d.get(k) or "") for h, k in (
+                    ("", "ExternalDescriptionStr"), ("Responsibilities:\n", "ExternalResponsibilitiesStr"),
+                    ("Qualifications:\n", "ExternalQualificationsStr")) if (d.get(k) or "").strip())
+            except Exception:  # noqa: BLE001  detail is best-effort; the posting is still listed with its title
+                pass
+            out.append(RawJob(source=self.name, external_id=str(r["Id"]), title=r.get("Title", ""), company=company,
+                              url=f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{r['Id']}", location=location,
+                              description_text=desc, posted_at=posted, country=r.get("PrimaryLocationCountry", "") or ""))
+        return out

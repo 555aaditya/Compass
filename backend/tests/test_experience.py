@@ -156,3 +156,10 @@ def test_preferences_yaml_declared_target_avoid(tmp_path):
     assert off["score"] <= 54 and "Names none of your target skills" in off["analysis"]["weaknesses"]
     assert score_job(title="x", description="", posted_at=None, reqs=[Requirement("Kubernetes", "devtool", "required")],
                      elig=e, idx=idx, prefs=Preferences())["analysis"]["matching_skills"][0]["status"] == "declared"
+
+
+def test_bank_style_titles():
+    for t in ("SRE III - VMware VCF", "Applied AI AM Associate", "Reference Data Analyst",
+              "Data Management Financial Controller-Analyst", "Lead Software Engineer", "Software Engineer III - Python"):
+        assert ev(t, "fresher").status == "rejected", t
+    assert ev("Software Engineer I - Java", "fresher").status == "eligible"
