@@ -141,6 +141,15 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                         stat["rejected"] += 1
                         key = re.sub(r"\d+\+? years.*|\(.*|:.*", "", e.rejections[0]).strip() if e.rejections else "rejected"
                         stat["reasons"][key] = stat["reasons"].get(key, 0) + 1
+                        # a job stored by an earlier scan under older rules must not stay "eligible"
+                        if raw.external_id:
+                            src = db.scalar(select(JobSource).where(JobSource.source == raw.source,
+                                                                    JobSource.external_id == raw.external_id))
+                            if src is not None and src.job.eligibility != "rejected":
+                                stale = src.job
+                                stale.eligibility, stale.eligibility_reasons = "rejected", e.reasons
+                                stale.score, stale.category, stale.analysis, stale.score_breakdown = None, "rejected", {}, {}
+                                stat["rejudged"] = stat.get("rejudged", 0) + 1
                         continue
                     owner = c
                     if aggregated:  # the real employer: an existing company when the name matches, else a disabled row
