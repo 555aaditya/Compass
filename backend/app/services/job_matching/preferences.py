@@ -43,6 +43,13 @@ class Preferences:
     allow_titles: list = field(default_factory=list)
     # title regexes that are rejected outright (for example frontend-only roles)
     avoid_titles: list = field(default_factory=list)
+    # IT-services and consulting firms: still listed, but ranked below product companies (your brief prefers product)
+    deprioritize_companies: list = field(default_factory=lambda: [
+        "accenture", "tcs", "tata consultancy", "infosys", "wipro", "hcl", "tech mahindra", "cognizant", "capgemini",
+        "ltimindtree", "mphasis", "hexaware", "zensar", "cyient", "yash technologies", "quest global", "persistent systems",
+        "coforge", "birlasoft", "sonata software", "virtusa", "ust", "nagarro", "endava", "luxoft", "ey", "deloitte", "kpmg",
+        "pwc", "genpact", "ntt data", "dxc", "ibm consulting", "atos", "sopra steria", "mastech", "ciber", "igate",
+    ])
     notification_channels: dict = field(default_factory=lambda: {"telegram": True, "email": False, "whatsapp": False})
     daily_notification_limit: int = 10
 
@@ -60,7 +67,8 @@ class Preferences:
                 "freshness_days": raw.get("freshness_days"), "min_match_score": raw.get("min_match_score"),
                 "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company"),
                 "target_roles": [r.lower() for r in ro["target"]] if ro.get("target") else None,
-                "allow_titles": ro.get("allow_titles"), "avoid_titles": ro.get("avoid_titles")}
+                "allow_titles": ro.get("allow_titles"), "avoid_titles": ro.get("avoid_titles"),
+                "deprioritize_companies": raw.get("deprioritize_companies")}
         return cls.from_dict({k: v for k, v in data.items() if v is not None})
 
     @classmethod

@@ -76,7 +76,8 @@ def category_for(score: float) -> str:
 
 
 def score_job(*, title: str, description: str, posted_at: datetime | None, reqs: list[Requirement],
-              elig: Eligibility, idx: CandidateIndex, prefs: Preferences, now: datetime | None = None) -> dict:
+              elig: Eligibility, idx: CandidateIndex, prefs: Preferences, now: datetime | None = None,
+              company: str = "") -> dict:
     now = now or datetime.now(timezone.utc)
     w = prefs.weights
     weight_sum = sum(w.values()) or 1
@@ -138,8 +139,15 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
         and not any(t in title.lower() for t in targets)
     if off_target:
         total = min(total, 54.0)
+    services = bool(company) and any(re.search(rf"\b{re.escape(c)}\b", company, re.I) for c in prefs.deprioritize_companies)
+    # a short snippet (Careerjet, Jooble, alert emails) is thin evidence: list it, but never above the alert threshold
+    thin = len(re.sub(r"^Department:.*\n", "", description or "")) < 700 and not from_alert
+    if thin:
+        total = min(total, 69.0)
     if elig.status == "uncertain":
         total = min(total, 84.0)  # an uncertain eligibility can never read as 'excellent'
+    if services:   # after the caps, so a services firm always ranks below an equal product-company role
+        total = max(0.0, total - 15)
 
     why = []
     if matched:
@@ -153,6 +161,10 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
     weaknesses = [f"No evidence for required skill: {m['term']}" for m in missing if m["priority"] == "required"]
     weaknesses += [f"{b['term']} is required but is on your do-not-claim list" for b in blocked if b["priority"] == "required"]
     weaknesses += [f"Requires {a}, which is on your avoid list" for a in avoided]
+    if services:
+        weaknesses.append("IT-services or consulting firm (ranked below product companies)")
+    if thin:
+        weaknesses.append("Only a short snippet is available, so the score is capped until you read the full posting")
     if off_target:
         weaknesses.append("Names none of your target skills")
     if elig.status == "uncertain":
