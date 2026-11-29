@@ -10,15 +10,15 @@ from app.services.job_matching.experience import FRESHER_RE
 from app.services.job_matching.preferences import Preferences
 
 SENIOR_RE = re.compile(
-    r"\b(senior|sr\.?|(?<!technical )staff|principal|lead|manager|director|head of|vp|vice president|architect|"
-    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|intermediate|mid[\s-]level|(?:engineer|developer)\s+[2-9]\b|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
+    r"\b(senior|sr\.?|(?<!technical )staff|principal|principle|lead|manager|director|head of|vp|vice president|architect|"
+    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|engineering|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|intermediate|mid[\s-]level|(?:engineer|developer)\s+[2-9]\b|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
 NON_TECH_RE = re.compile(
     r"\b(sales|marketing|recruit\w*|talent|account (?:executive|manager)|customer success|support specialist|"
     r"legal|counsel|finance|accountant|payroll|hr |human resources|people partner|designer|writer|"
     r"business development|executive|user research|\bux\b|researcher|operations manager|office|executive assistant|content|seo|social media|"
     r"product manager|program manager|analyst relations|solutions? consultant)\b", re.I)
 NON_SWE_RE = re.compile(
-    r"\b(customer success|customer support|technical support|cloud support|support (?:engineer|specialist|analyst)|"
+    r"\b(customer success|customer support|technical support|support services|cloud support|support (?:engineer|specialist|analyst)|"
     r"sales engineer|solutions? (?:engineer|architect|consultant)|professional services|technical account|"
     r"implementation (?:engineer|consultant|specialist)|field engineer|pre[\s-]?sales|forward deployed account)\b", re.I)
 TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|swe|software|programmer|devops|sre|"
@@ -30,7 +30,8 @@ NON_SWE2_RE = re.compile(
     r"developer (?:relations|advocate|evangelist)|devrel|demo engineer\w*|technical writer|solutions? (?:engineer|architect)|"
     r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager|"
     r"creative|developer (?:engagement|community)|optical|silicon|\bsoc\b|design verification|validation engineer|"
-    r"controls (?:engineer|deployment)|ict design|dceo|wireless|network development|\brf\b|asic|fpga|vlsi|pcb|community (?:manager|engineer)|clinical|genomics?|biolog\w*|chemist\w*)\b", re.I)
+    r"controls (?:engineer|deployment)|ict design|administrator|hiring for|jobs in|walk[\s-]?in|"
+    r"dceo|wireless|network development|\brf\b|asic|fpga|vlsi|pcb|community (?:manager|engineer)|clinical|genomics?|biolog\w*|chemist\w*)\b", re.I)
 CONTRACT_RE = re.compile(r"\b(part[\s-]?time|contract(?:or|ual)?|freelanc\w*|temporary|temp\b|fixed[\s-]term|gig)\b", re.I)
 DEPARTMENT_RE = re.compile(r"^Department:\s*(.+)$", re.M)
 NON_TECH_DEPT = re.compile(r"\b(marketing|sales|finance|financial|accounting|tax|treasury|audit|legal|compliance|"
@@ -133,6 +134,7 @@ def check_location(location: str, description: str, mode: str, prefs: Preference
 def evaluate(title: str, location: str, description: str, posted_at: datetime | None, prefs: Preferences,
              remote_flag: bool | None = None, country: str = "", now: datetime | None = None) -> Eligibility:
     now = now or datetime.now(timezone.utc)
+    title = re.sub(r"[_]+", " ", title)   # "Engineering II_SUPPORT SERVICES" -> words the rules can see
     e = Eligibility()
     blob = f"{title}\n{description}"
 
