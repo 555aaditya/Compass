@@ -210,3 +210,24 @@ def test_oracle_hcm_adapter_prefilters_and_builds_apply_url():
     assert [j.external_id for j in out] == ["1"] and "Qualifications:" in out[0].description_text
     assert out[0].url == "https://x.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1"
     assert sum("Details" in a for a in asked) == 1 and "locationId%3D99" in asked[0]
+
+
+def test_workday_adapter_filters_country_and_prefilters_titles(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    from app.services.job_discovery.workday import WorkdayAdapter
+    facets = {"total": 3, "facets": [{"facetParameter": "locationCountry", "values": [{"descriptor": "India", "id": "IND1"}]}], "jobPostings": []}
+    listing = {"total": 2, "jobPostings": [
+        {"title": "Software Engineer I", "externalPath": "/job/Pune/SWE-I_R1", "locationsText": "Pune, India", "postedOn": "Posted Today", "bulletFields": ["R1"]},
+        {"title": "Senior Software Engineer", "externalPath": "/job/Pune/SR_R2", "locationsText": "Pune, India", "postedOn": "Posted Today", "bulletFields": ["R2"]}]}
+    detail = {"jobPostingInfo": {"jobDescription": "<p>Python. 0-2 years of experience</p>", "externalUrl": "https://x/job/R1",
+                                 "startDate": RECENT[:10], "location": "Pune, India"}}
+    bodies = []
+    def h(req):
+        if req.method == "POST":
+            import json as _j
+            body = _j.loads(req.content); bodies.append(body)
+            return httpx.Response(200, json=facets if body["limit"] == 1 else listing)
+        return httpx.Response(200, json=detail)
+    out = WorkdayAdapter().fetch("Acme", "x.wd5.myworkdayjobs.com|acme|Ext", httpx.Client(transport=httpx.MockTransport(h)))
+    assert [j.external_id for j in out] == ["R1"] and "Python" in out[0].description_text
+    assert bodies[1]["appliedFacets"] == {"locationCountry": ["IND1"]}
