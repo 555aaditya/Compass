@@ -1,7 +1,8 @@
+from app.services.job_discovery.aggregators import JobicyAdapter, RemoteOkAdapter, RemotiveAdapter
 from app.services.job_discovery.ashby import AshbyAdapter
 from app.services.job_discovery.careers import AmazonAdapter, AtlassianAdapter
 from app.services.job_discovery.greenhouse import GreenhouseAdapter
 from app.services.job_discovery.lever import LeverAdapter
 from app.services.job_discovery.smartrecruiters import SmartRecruitersAdapter
 
-ADAPTERS = {a.name: a for a in (GreenhouseAdapter(), LeverAdapter(), AshbyAdapter(), SmartRecruitersAdapter(), AmazonAdapter(), AtlassianAdapter())}
+ADAPTERS = {a.name: a for a in (GreenhouseAdapter(), LeverAdapter(), AshbyAdapter(), SmartRecruitersAdapter(), AmazonAdapter(), AtlassianAdapter(), RemotiveAdapter(), RemoteOkAdapter(), JobicyAdapter())}

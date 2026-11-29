@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Company, Job, JobSource
 from app.services.job_discovery.base import RawJob
 from app.services.job_discovery.text import normalise_title
-from app.services.job_discovery.watchlist import INDIA_MANUAL, MANUAL, VERIFIED
+from app.services.job_discovery.watchlist import AGGREGATORS, INDIA_MANUAL, MANUAL, VERIFIED
 
 
 def slugify(s: str) -> str:
@@ -21,7 +21,7 @@ def slugify(s: str) -> str:
 def seed_companies(db: Session) -> int:
     n = 0
     have = {c.name: c for c in db.scalars(select(Company))}
-    rows = [(*v, True) for v in VERIFIED] + [
+    rows = [(*v, True) for v in VERIFIED] + [(*a, True) for a in AGGREGATORS] + [
         (m, "manual", "", "india" if m in INDIA_MANUAL else "global", 5, False) for m in MANUAL]
     for name, ats, token, region, prio, enabled in rows:
         if name in have:

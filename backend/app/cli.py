@@ -10,8 +10,9 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.database.session import SessionLocal
-from app.main import migrate
+from app.main import load_user_vocab, migrate
 from app.models import Job, ResumeVersion
+from app.services.job_matching.settings import load_preferences
 from app.services.resume_tailoring import service
 from app.workers import pipeline
 
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     setup_logging()
     migrate()
+    load_user_vocab()
     s = get_settings()
     if a.cmd == "sync":
         pipeline.run_wiki_sync(s)
@@ -56,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         from pathlib import Path
         from app.snapshot.export import export_snapshot
         with SessionLocal() as db:
-            print(f"Wrote {export_snapshot(db, Path(a.out))} jobs to {a.out}")
+            print(f"Wrote {export_snapshot(db, Path(a.out), per_company=load_preferences(db).max_jobs_per_company)} jobs to {a.out}")
         return 0
     if a.cmd == "scan":
         pipeline.run_scan_pipeline(s)

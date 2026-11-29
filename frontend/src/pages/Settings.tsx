@@ -33,6 +33,18 @@ export default function Settings() {
           ))}
           <label><input type="checkbox" checked={!!p.include_uncertain} onChange={(e) => setP({ ...p, include_uncertain: e.target.checked })} /> show uncertain jobs</label>
         </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {([["declared_skills", "Skills I have (matching only, never added to a resume)"], ["target_skills", "Target skills (jobs naming none are capped low)"], ["avoid_skills", "Avoid skills (−10 if required)"]] as const).map(([k, label]) => (
+            <label key={k} className="block">{label}
+              <textarea className="input mt-1 w-full" rows={2} placeholder="Python, SQL, Docker" value={(p[k] ?? []).join(", ")}
+                onChange={(e) => setP({ ...p, [k]: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label>Min years asked {num("min_experience_years")}</label>
+          <label>Max jobs per company in alerts and the public page {num("max_jobs_per_company")}</label>
+          <label><input type="checkbox" checked={!!p.include_internships} onChange={(e) => setP({ ...p, include_internships: e.target.checked })} /> include internships</label>
+        </div>
+        <p className="text-xs text-slate-500">These can also live in <code>config/preferences.yml</code>. Values saved here override the file.</p>
         <label className="block">Target roles (comma separated)
           <textarea className="input mt-1 w-full" rows={3} value={(p.target_roles ?? []).join(", ")} onChange={(e) => setP({ ...p, target_roles: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></label>
         <label className="block">Score weights (must sum to a meaningful total; default 100)

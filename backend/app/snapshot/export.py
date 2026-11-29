@@ -29,9 +29,18 @@ fetch("jobs.json").then(r=>r.json()).then(d=>{D=d;$("meta").textContent=`Snapsho
 </script></body></html>"""
 
 
-def export_snapshot(db: Session, out_dir: Path, min_score: float = 40) -> int:
+def export_snapshot(db: Session, out_dir: Path, min_score: float = 40, per_company: int = 6) -> int:
     jobs = db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility.in_(["eligible", "uncertain"]),
                                         Job.score >= min_score).order_by(Job.score.desc())).all()
+    from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES  # their terms forbid republishing
+    count: dict[int, int] = {}
+    kept = []
+    for j in jobs:
+        if any(src.source in AGGREGATOR_SOURCES for src in j.sources) or count.get(j.company_id, 0) >= per_company:
+            continue
+        count[j.company_id] = count.get(j.company_id, 0) + 1
+        kept.append(j)
+    jobs = kept
     rows = [{"company": j.company.name, "title": j.title, "location": j.location, "work_mode": j.work_mode,
              "score": j.score, "category": j.category, "eligibility": j.eligibility, "apply_url": j.apply_url,
              "found": j.first_seen_at.strftime("%Y-%m-%d")}

@@ -79,6 +79,11 @@ VERIFIED = [
     ("Vercel", "greenhouse", "vercel", "global", 3),
     ("Zscaler", "greenhouse", "zscaler", "global", 3),
 ]
+AGGREGATORS = [  # (name, source, token, region, priority): remote roles that name India or worldwide
+    ("Remotive (remote jobs)", "remotive", "software-dev", "global", 4),
+    ("Remote OK (remote jobs)", "remoteok", "", "global", 4),
+    ("Jobicy (remote jobs)", "jobicy", "dev", "global", 4),
+]
 MANUAL = [
     "Google", "Microsoft", "Adobe", "Salesforce", "Oracle", "NVIDIA", "Uber", "Intuit",
     "Flipkart", "PhonePe", "Zomato", "Zepto", "Postman", "BrowserStack", "Zoho", "Juspay",

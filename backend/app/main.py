@@ -17,6 +17,11 @@ from app.workers.scheduler import build_scheduler
 log = logging.getLogger(__name__)
 
 
+def load_user_vocab() -> int:
+    from app.services.job_matching.vocab import load_extra
+    return load_extra(get_settings().skills_extra_path)
+
+
 def migrate() -> None:
     cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
@@ -29,6 +34,7 @@ async def lifespan(app: FastAPI):
     setup_logging()
     s = get_settings()
     migrate()
+    load_user_vocab()
     log.info("recovered %s interrupted runs", recover_interrupted())
     sch = build_scheduler(s) if s.scheduler_enabled else None
     if sch:

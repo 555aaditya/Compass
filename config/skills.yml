@@ -1,0 +1,7 @@
+# Extra skills the matcher should recognise in job descriptions and in your profile.
+# Add a term here when a posting names a technology the built-in list (backend/app/services/job_matching/vocab.py) misses.
+# category: language | framework | library | database | cloud | devtool | data | cs | concept
+# patterns: regexes, matched case-insensitively on word boundaries (optional; defaults to the term itself)
+terms: {}
+#  Svelte: { category: framework, patterns: ["svelte(?:kit)?"] }
+#  Bazel:  { category: devtool }

@@ -5,15 +5,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from app.services.job_matching import experience as exp_mod
+from app.services.job_matching.experience import FRESHER_RE
 from app.services.job_matching.preferences import Preferences
 
 SENIOR_RE = re.compile(
     r"\b(senior|sr\.?|(?<!technical )staff|principal|lead|manager|director|head of|vp|vice president|architect|"
-    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|engineer\s*(?:iii|iv|ii)\b|level\s*[3-9])\b", re.I)
+    r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9])\b", re.I)
 NON_TECH_RE = re.compile(
     r"\b(sales|marketing|recruit\w*|talent|account (?:executive|manager)|customer success|support specialist|"
     r"legal|counsel|finance|accountant|payroll|hr |human resources|people partner|designer|writer|"
-    r"business development|executive|user research|\\bux\\b|researcher|operations manager|office|executive assistant|content|seo|social media|"
+    r"business development|executive|user research|\bux\b|researcher|operations manager|office|executive assistant|content|seo|social media|"
     r"product manager|program manager|analyst relations|solutions? consultant)\b", re.I)
 NON_SWE_RE = re.compile(
     r"\b(customer success|customer support|technical support|cloud support|support (?:engineer|specialist|analyst)|"
@@ -22,11 +24,12 @@ NON_SWE_RE = re.compile(
 TECH_TERMS_RE = re.compile(r"\b(engineer|engineering|developer|sde|sdet|software|programmer|devops|sre|data|ml|ai|"
                            r"research|scientist|platform|backend|back-end|frontend|front-end|full[\s-]?stack|"
                            r"member of technical staff|swe|mts|security|qa|automation)\b", re.I)
-FRESHER_RE = re.compile(r"\b(fresher|freshers|new[\s-]?grad(?:uate)?s?|recent graduate|entry[\s-]?level|"
-                        r"graduate|campus|early career|0\s*(?:-|–|to)\s*[12]\s*years?|no experience required|intern)\b", re.I)
-YEARS_RE = re.compile(
-    r"(\d{1,2})\s*(?:\+|\bplus\b)?\s*(?:(?:-|–|to)\s*(\d{1,2})\s*)?\+?\s*years?(?:['’]s)?\s*(?:of\s+)?"
-    r"(?:\w+\s+){0,4}?(?:experience|exp\b)", re.I)
+NON_SWE2_RE = re.compile(
+    r"\b(data cent(?:er|re)|hardware|\bhw\b|firmware|mechanical|electrical|facilit\w*|logistics|warehouse|supply chain|"
+    r"operations (?:associate|analyst|specialist|executive)|ml data operations|data operations|icqa|"
+    r"developer (?:relations|advocate|evangelist)|devrel|demo engineer\w*|technical writer|solutions? (?:engineer|architect)|"
+    r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager)\b", re.I)
+INTERN_RE = re.compile(r"\b(intern|internship|apprentice)\b", re.I)
 UNPAID_RE = re.compile(r"\b(unpaid|volunteer|no stipend|without (?:pay|compensation))\b", re.I)
 FOREIGN_RE = re.compile(
     r"\b(united states|usa|us|u\.s\.|us only|us-based|canada|united kingdom|uk|london|germany|berlin|france|paris|"
@@ -49,6 +52,9 @@ class Eligibility:
     work_mode: str = "unknown"
     experience_min: float | None = None
     experience_max: float | None = None
+    experience_basis: str = "unknown"  # stated | fresher | level | inferred | unknown
+    experience_evidence: list[str] = field(default_factory=list)
+    preferred_experience: float | None = None
     location_ok: str = "uncertain"  # yes | uncertain | no
     is_fresher_friendly: bool = False
 
@@ -64,18 +70,9 @@ class Eligibility:
 
 
 def parse_experience(text: str) -> tuple[float | None, float | None]:
-    """Return (min_years, max_years) from the strictest 'N+ years of experience' style phrase."""
-    mins, maxs = [], []
-    for m in YEARS_RE.finditer(text):
-        lo = float(m.group(1))
-        hi = float(m.group(2)) if m.group(2) else None
-        if lo > 30:
-            continue
-        mins.append(lo)
-        maxs.append(hi if hi is not None else lo)
-    if not mins:
-        return None, None
-    return max(mins), max(maxs)
+    """Compatibility wrapper: (min_years, max_years) of the strictest required figure."""
+    ex = exp_mod.parse("", text)
+    return ex.min_required, ex.max_required
 
 
 def detect_work_mode(location: str, description: str, remote_flag: bool | None) -> str:
@@ -129,23 +126,29 @@ def evaluate(title: str, location: str, description: str, posted_at: datetime | 
         e.reject("Non-technical role")
     elif not TECH_TERMS_RE.search(title):
         e.reject("Title is not an engineering role")
+    if NON_SWE2_RE.search(title):
+        e.reject("Hardware, operations or developer-relations role")
+    if INTERN_RE.search(title) and not prefs.include_internships:
+        e.reject("Internship (enable in Settings to include)")
     if UNPAID_RE.search(blob) and not prefs.allow_unpaid:
         e.reject("Unpaid role")
 
     # experience
-    lo, hi = parse_experience(blob)
-    e.experience_min, e.experience_max = lo, hi
-    e.is_fresher_friendly = bool(FRESHER_RE.search(blob))
+    ex = exp_mod.parse(title, description)
+    lo = ex.min_required
+    e.experience_min, e.experience_max = lo, ex.max_required
+    e.experience_basis, e.experience_evidence, e.preferred_experience = ex.basis, ex.evidence, ex.preferred_min
+    e.is_fresher_friendly = ex.fresher_friendly
     if lo is not None and lo > prefs.max_experience_years:
         if e.is_fresher_friendly and lo <= prefs.max_experience_years + 1:
             e.flag(f"Asks {lo:g}+ years but also mentions freshers/graduates")
         else:
             e.reject(f"Requires {lo:g}+ years of experience (limit {prefs.max_experience_years:g})")
-    elif lo is None:
-        if e.is_fresher_friendly:
-            e.experience_min = 0
-        else:
-            e.flag("Experience requirement not stated")
+    elif lo is not None and ex.basis == "stated" and lo < prefs.min_experience_years:
+        e.reject(f"Asks for {lo:g} years, below your minimum of {prefs.min_experience_years:g}")
+    elif ex.basis == "unknown":
+        e.flag("Experience requirement not stated")
+    # basis 'inferred' (a requirements list names no years) stays eligible; the UI shows the lower confidence
 
     # location
     e.work_mode = detect_work_mode(location, description, remote_flag)

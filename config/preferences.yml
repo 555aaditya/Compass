@@ -1,0 +1,22 @@
+# Your matching preferences. This file is the base; anything you save in the dashboard (Settings) overrides it key by key.
+# Edit, then run `python3 scripts/resume.py scan` (or wait for the next scheduled scan). Nothing here touches your resume.
+
+experience:
+  max_years: 2        # reject roles that require more than this many years
+  min_years: 0        # ignore roles that ask for less than this (0 keeps everything)
+
+skills:
+  # Skills you can do that your wiki does not list yet. Used for MATCHING only: they are never added to a resume,
+  # and the resume claim guard still needs wiki evidence. Use the names from backend/app/services/job_matching/vocab.py
+  # or from config/skills.yml (for example: Python, SQL, React, Docker, Kafka, "Data Structures & Algorithms").
+  declared: []
+  # If you list any, a job that names none of them is capped at a low score. Leave empty to match everything.
+  target: []
+  # A job that REQUIRES one of these loses 10 points each (it is never hidden).
+  avoid: []
+
+# Optional, defaults shown:
+# freshness_days: 14          # 7, 14, 30 or 60
+# min_match_score: 70         # alert threshold
+# include_internships: false
+# max_jobs_per_company: 6     # for alerts and the public page, so one big employer cannot fill the list

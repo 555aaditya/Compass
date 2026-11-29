@@ -162,7 +162,10 @@ def add_manual_job(body: ManualJobIn, db: Session = Depends(get_db)):
     raw = RawJob(source=body.source, external_id=body.apply_url, title=body.title, company=c.name, url=body.apply_url,
                  location=body.location, description_text=body.description)
     job, _ = upsert_job(db, c, raw)
-    evaluate_job(db, job, CandidateIndex.from_profile(_export(db)), load_preferences(db))
+    prefs = load_preferences(db)
+    idx = CandidateIndex.from_profile(_export(db))
+    idx.add_declared(prefs.declared_skills)
+    evaluate_job(db, job, idx, prefs)
     db.commit()
     return job_out(job, True)
 
