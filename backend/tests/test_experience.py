@@ -226,3 +226,30 @@ def test_misspelled_senior_admin_and_recruiter_titles():
     for t in ("Principle Engineer for TRS", "Executive | Control-M Administrator / Developer",
               "Hiring For Leading Companies / Backend Developer Bengaluru", "Backend Developer Jobs in Pune"):
         assert ev(t, "fresher").status == "rejected", t
+
+
+SENTRY = """- Available to start in 2027 and able to relocate to Vienna, Austria (we'll help get you there and cover housing)
+- Python, Django, PostgreSQL. New grads welcome."""
+
+
+def test_relocation_mode_accepts_roles_abroad_that_offer_relocation():
+    from app.services.job_matching.eligibility import relocation_offered
+    on = Preferences(allow_relocation_outside_india=True)
+    e = evaluate("Software Engineer, New Grad (2027)", "Vienna, Austria", SENTRY, NOW, on, country="Austria")
+    assert e.status == "eligible" and e.location_ok == "abroad"
+    assert evaluate("Software Engineer, New Grad (2027)", "Vienna, Austria", SENTRY, NOW, P).status == "rejected"   # mode off
+    assert relocation_offered("Relocation assistance is provided.") and relocation_offered("Visa sponsorship available.")
+    assert not relocation_offered("Candidates must be able to relocate to Berlin.")                  # no support offered
+    assert not relocation_offered("We offer relocation for some roles. We do not provide visa sponsorship.")
+    assert not relocation_offered("You must be authorized to work in the US without sponsorship.")
+    # remote roles restricted to another country are not relocation offers
+    assert evaluate("Backend Engineer", "Remote - US", "Relocation assistance available. fresher", NOW, on, remote_flag=True).status == "rejected"
+    only_de = Preferences(allow_relocation_outside_india=True, relocation_countries=["Germany"])
+    assert evaluate("Software Engineer", "Vienna, Austria", SENTRY, NOW, only_de, country="Austria").status == "rejected"
+
+
+def test_relocation_preferences_from_yaml(tmp_path):
+    f = tmp_path / "p.yml"
+    f.write_text("relocation:\n  enabled: true\n  countries: [Germany]\n")
+    p = Preferences.from_yaml(f)
+    assert p.allow_relocation_outside_india is True and p.relocation_countries == ["Germany"]
