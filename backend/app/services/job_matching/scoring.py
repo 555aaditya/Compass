@@ -124,7 +124,7 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
     if research_rel:
         proj_fit = min(1.0, proj_fit + 0.15)
 
-    loc_fit = {"yes": 1.0, "uncertain": 0.5, "no": 0.0}[elig.location_ok]
+    loc_fit = {"yes": 1.0, "abroad": 0.6, "uncertain": 0.5, "no": 0.0}[elig.location_ok]
     parts = {
         "skills": skills_fit * w["skills"], "role": role_relevance(title, prefs) * w["role"],
         "experience": experience_fit(elig, prefs) * w["experience"], "projects": proj_fit * w["projects"],
@@ -156,6 +156,8 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
         why.append("Relevant work: " + ", ".join(p["name"].split(" (")[0] for _, p, _ in top))
     if elig.is_fresher_friendly:
         why.append("Open to freshers / early-career")
+    if elig.location_ok == "abroad":
+        why.append("Abroad: the employer offers relocation or visa sponsorship")
     if from_alert:
         why.append("From one of your saved job alerts (scored on title, company and location)")
     weaknesses = [f"No evidence for required skill: {m['term']}" for m in missing if m["priority"] == "required"]

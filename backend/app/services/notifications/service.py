@@ -30,6 +30,8 @@ def format_message(job: Job, resume: ResumeVersion | None, dashboard_url: str = 
         f"Missing skills: {sk('missing_skills')}", f"Relevant projects: {projects}",
         f"Discovered: {job.first_seen_at:%Y-%m-%d}", f"Tailored resume: {resume_s}", f"Apply: {job.apply_url}",
     ]
+    if (a.get("location_compatibility") or {}).get("status") == "abroad":
+        lines.insert(3, "Abroad: relocation or visa sponsorship offered")
     if job.eligibility == "uncertain":
         lines.insert(5, "Note: eligibility uncertain: " + "; ".join(job.eligibility_reasons))
     if dashboard_url:
