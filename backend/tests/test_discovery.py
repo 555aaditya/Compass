@@ -373,3 +373,23 @@ def test_bot_challenge_is_detected_and_stops_workday_at_once(db, wiki, monkeypat
     errors = [k for k, v in scan.source_results.items() if v["error"]]
     skipped = [k for k, v in scan.source_results.items() if v.get("skipped")]
     assert len(errors) == 1 and len(skipped) == 4                          # one challenge, the rest are not even tried
+
+
+def test_relisted_job_is_rejudged_under_current_rules(db, wiki):
+    from app.models import Company, Job
+    sync_wiki(db, wiki, set())
+    db.add(Company(name="Acme", slug="acme", ats="lever", board_token="acme", enabled=True, priority=1)); db.commit()
+    posting = [{"id": "x1", "text": "Software Development Engineer 3", "hostedUrl": "https://l/x1", "createdAt": 1_900_000_000_000,
+                "categories": {"location": "Pune"}, "descriptionPlain": "fresher. Python."}]
+    client = transport({"api.lever.co": (200, posting)})
+    run_scan(db, client=client)
+    # simulate a job stored by an older rule set that let it through
+    db.add(Job(dedup_key="old", company_id=db.scalar(select(Company).where(Company.name == "Acme")).id,
+               title="Software Development Engineer 3", title_norm="software development engineer 3", location="Pune",
+               apply_url="https://l/x1", eligibility="eligible", score=84))
+    db.flush()
+    from app.models import JobSource
+    j = db.scalar(select(Job).where(Job.dedup_key == "old"))
+    db.add(JobSource(job_id=j.id, source="lever", external_id="x1", url="https://l/x1")); db.commit()
+    scan = run_scan(db, client=client)
+    assert db.get(Job, j.id).eligibility == "rejected" and scan.source_results["Acme"].get("rejudged") == 1
