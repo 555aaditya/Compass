@@ -1,0 +1,71 @@
+# Companies to look for on public job boards. One per line: Name, or Name|https://website (helps guess the board name).
+# Run `python3 scripts/resume.py discover` to probe them (plus the Y Combinator companies that hire remotely or in India).
+# Found boards are written to config/boards.json and scanned automatically.
+Ola|https://olacabs.com
+Dream11|https://dreamsports.group
+Spinny|https://spinny.com
+Lenskart|https://lenskart.com
+Nykaa|https://nykaa.com
+PhysicsWallah|https://pw.live
+Zerodha|https://zerodha.com
+Smallcase|https://smallcase.com
+Cashfree|https://cashfree.com
+Setu|https://setu.co
+Perfios|https://perfios.com
+Yubi|https://go-yubi.com
+MoEngage|https://moengage.com
+CleverTap|https://clevertap.com
+WebEngage|https://webengage.com
+Gupshup|https://gupshup.io
+Exotel|https://exotel.com
+Uniphore|https://uniphore.com
+Krutrim|https://olakrutrim.com
+Sprinklr|https://sprinklr.com
+LambdaTest|https://lambdatest.com
+Appsmith|https://appsmith.com
+Atlan|https://atlan.com
+Rapido|https://rapido.bike
+Porter|https://porter.in
+Licious|https://licious.in
+FirstCry|https://firstcry.com
+Myntra|https://myntra.com
+PharmEasy|https://pharmeasy.in
+Practo|https://practo.com
+Cure.fit|https://cure.fit
+Urban Company|https://urbancompany.com
+ShareChat|https://sharechat.com
+Dailyhunt|https://dailyhunt.in
+Games24x7|https://games24x7.com
+Nazara|https://nazara.com
+BigBasket|https://bigbasket.com
+Udaan|https://udaan.com
+Zetwerk|https://zetwerk.com
+OfBusiness|https://ofbusiness.com
+Jumbotail|https://jumbotail.com
+Khatabook|https://khatabook.com
+BharatPe|https://bharatpe.com
+Pine Labs|https://pinelabs.com
+Jupiter|https://jupiter.money
+Fi Money|https://fi.money
+INDmoney|https://indmoney.com
+Mobikwik|https://mobikwik.com
+Lendingkart|https://lendingkart.com
+Innovaccer|https://innovaccer.com
+Darwinbox|https://darwinbox.com
+Keka|https://keka.com
+Capillary Technologies|https://capillarytech.com
+Netcore|https://netcorecloud.com
+LeadSquared|https://leadsquared.com
+Hevo Data|https://hevodata.com
+Acko|https://acko.com
+Ather Energy|https://atherenergy.com
+Eruditus|https://eruditus.com
+Scaler|https://scaler.com
+Newton School|https://newtonschool.co
+Vedantu|https://vedantu.com
+Zeta|https://zeta.tech
+Postman|https://postman.com
+BrowserStack|https://browserstack.com
+Chargebee|https://chargebee.com
+Hasura|https://hasura.io
+Juspay|https://juspay.in

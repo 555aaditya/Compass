@@ -18,11 +18,30 @@ def slugify(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
 
+def _discovered_rows(known: set[str]) -> list[tuple]:
+    """Boards found by `discover` (config/boards.json). Hand-curated entries always win on name or board."""
+    import json
+
+    from app.core.config import get_settings
+    path = get_settings().boards_path
+    if not path.is_file():
+        return []
+    taken = {(v[1], v[2]) for v in VERIFIED}
+    rows = []
+    for b in json.loads(path.read_text()).get("boards", []):
+        if b["name"] in known or (b["ats"], b["token"]) in taken:
+            continue
+        rows.append((b["name"], b["ats"], b["token"], "india" if b.get("relevant") else "global", 4, True))
+        known.add(b["name"])
+    return rows
+
+
 def seed_companies(db: Session) -> int:
     n = 0
     have = {c.name: c for c in db.scalars(select(Company))}
-    rows = [(*v, True) for v in VERIFIED] + [(*a, True) for a in AGGREGATORS] + [
+    curated = [(*v, True) for v in VERIFIED] + [(*a, True) for a in AGGREGATORS] + [
         (m, "manual", "", "india" if m in INDIA_MANUAL else "global", 5, False) for m in MANUAL]
+    rows = curated + _discovered_rows({r[0] for r in curated})
     for name, ats, token, region, prio, enabled in rows:
         if name in have:
             c = have[name]
