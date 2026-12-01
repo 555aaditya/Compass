@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     generated_resumes_path: Path = REPO_ROOT / "resumes" / "generated"
 
     preferences_path: Path = REPO_ROOT / "config" / "preferences.yml"
+    company_tiers_path: Path = REPO_ROOT / "config" / "company_tiers.yml"
     boards_path: Path = REPO_ROOT / "config" / "boards.json"   # written by `discover`
     skills_extra_path: Path = REPO_ROOT / "config" / "skills.yml"
     claim_overrides_path: Path = REPO_ROOT / "resumes" / "claim_overrides.json"
@@ -80,7 +81,7 @@ class Settings(BaseSettings):
     auto_generate_resumes: bool = True
     require_resume_approval: bool = True
 
-    @field_validator("wiki_path", "master_resume_path", "generated_resumes_path", "claim_overrides_path", "skills_extra_path", "preferences_path", "boards_path", "feedback_path", mode="after")
+    @field_validator("wiki_path", "master_resume_path", "generated_resumes_path", "claim_overrides_path", "skills_extra_path", "preferences_path", "boards_path", "feedback_path", "company_tiers_path", mode="after")
     @classmethod
     def _expand(cls, v: Path) -> Path:
         v = v.expanduser()

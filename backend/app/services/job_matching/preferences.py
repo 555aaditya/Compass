@@ -21,6 +21,7 @@ class Preferences:
     target_skills: list = field(default_factory=list)    # if set, a job naming none of these is capped at 'low'
     avoid_skills: list = field(default_factory=list)     # a job that requires one of these loses 10 points each
     min_experience_years: float = 0.0                    # ignore roles that ask for less (e.g. 0 keeps all)
+    min_company_tier: int = 3   # 1 = Tier-1 only, 2 = Tier-1 and Tier-2, 3 = every company (config/company_tiers.yml)
     include_internships: bool = False
     max_jobs_per_company: int = 6   # alerts and the public page, so one big board cannot fill the list
     allow_unpaid: bool = False
@@ -69,7 +70,7 @@ class Preferences:
                 "include_internships": raw.get("include_internships"), "search_queries": raw.get("search_queries"), "max_jobs_per_company": raw.get("max_jobs_per_company"),
                 "target_roles": [r.lower() for r in ro["target"]] if ro.get("target") else None,
                 "allow_titles": ro.get("allow_titles"), "avoid_titles": ro.get("avoid_titles"),
-                "deprioritize_companies": raw.get("deprioritize_companies"),
+                "deprioritize_companies": raw.get("deprioritize_companies"), "min_company_tier": raw.get("min_company_tier"),
                 "allow_relocation_outside_india": (raw.get("relocation") or {}).get("enabled"),
                 "relocation_countries": (raw.get("relocation") or {}).get("countries")}
         return cls.from_dict({k: v for k, v in data.items() if v is not None})
