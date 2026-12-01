@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     jobmail_folder: str = "INBOX"
     jobmail_days: int = 14
 
+    # the jobs page: encrypted with this password; your Applied / Remove marks come back in this file
+    page_password: str = ""
+    page_repo: str = "555aaditya/Compass"
+    feedback_path: Path = REPO_ROOT / "data" / "feedback.enc.json"
+
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     smtp_host: str = ""
@@ -75,7 +80,7 @@ class Settings(BaseSettings):
     auto_generate_resumes: bool = True
     require_resume_approval: bool = True
 
-    @field_validator("wiki_path", "master_resume_path", "generated_resumes_path", "claim_overrides_path", "skills_extra_path", "preferences_path", "boards_path", mode="after")
+    @field_validator("wiki_path", "master_resume_path", "generated_resumes_path", "claim_overrides_path", "skills_extra_path", "preferences_path", "boards_path", "feedback_path", mode="after")
     @classmethod
     def _expand(cls, v: Path) -> Path:
         v = v.expanduser()
@@ -83,7 +88,7 @@ class Settings(BaseSettings):
 
     def redacted(self) -> dict:
         secret = {"github_token", "telegram_bot_token", "email_password", "whatsapp_access_token", "adzuna_app_key",
-                  "jooble_api_key", "jsearch_api_key", "jobmail_password", "careerjet_affid"}
+                  "jooble_api_key", "jsearch_api_key", "jobmail_password", "careerjet_affid", "page_password"}
         out = {}
         for k, v in self.model_dump().items():
             out[k] = ("***" if v else "") if k in secret else str(v) if isinstance(v, Path) else v

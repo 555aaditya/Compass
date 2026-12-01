@@ -30,6 +30,11 @@ def run_scan_pipeline(settings: Settings | None = None) -> int:
     s = settings or get_settings()
     with SessionLocal() as db:
         seed_companies(db)
+        if s.page_password:   # your Applied / Remove marks from the jobs page, before anything is alerted
+            from app.snapshot.feedback import apply_feedback, load_feedback_file
+            marks = load_feedback_file(s.feedback_path, s.page_password)
+            if marks:
+                log.info("jobs-page feedback: %s", apply_feedback(db, marks))
         scan = run_scan(db)
         prefs = load_preferences(db)
         if s.auto_generate_resumes:

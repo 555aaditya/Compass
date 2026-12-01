@@ -71,7 +71,11 @@ def main(argv: list[str] | None = None) -> int:
         from pathlib import Path
         from app.snapshot.export import export_snapshot
         with SessionLocal() as db:
-            print(f"Wrote {export_snapshot(db, Path(a.out), per_company=load_preferences(db).max_jobs_per_company)} jobs to {a.out}")
+            if s.page_password:
+                from app.snapshot.export import export_full
+                print(f"Wrote {export_full(db, Path(a.out), s.page_password, s.page_repo)} jobs (encrypted, every source) to {a.out}")
+            else:
+                print(f"Wrote {export_snapshot(db, Path(a.out), per_company=load_preferences(db).max_jobs_per_company)} jobs to {a.out}")
         return 0
     if a.cmd == "scan":
         pipeline.run_scan_pipeline(s)
