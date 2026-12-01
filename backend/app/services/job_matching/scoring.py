@@ -140,7 +140,7 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
     if off_target:
         total = min(total, 54.0)
     services = bool(company) and any(re.search(rf"\b{re.escape(c)}\b", company, re.I) for c in prefs.deprioritize_companies)
-    # a short snippet (Careerjet, Jooble, alert emails) is thin evidence: list it, but never above the alert threshold
+    # a short snippet (Jooble, alert emails) is thin evidence: list it, but never above the alert threshold
     thin = len(re.sub(r"^Department:.*\n", "", description or "")) < 700 and not from_alert
     if thin:
         total = min(total, 69.0)

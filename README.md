@@ -162,7 +162,7 @@ matching and missing skills, and the work that supports it.
 | Remotive, Remote OK, Jobicy | 3 | Remote-job feeds naming India or worldwide. Credited and linked, and kept off the public page per their terms |
 | Blocked or no public feed | 28 | Google, Microsoft, Adobe, Salesforce, Oracle, NVIDIA, Uber, Intuit, Flipkart, PhonePe and others. Workday sites answer non-browser clients with HTTP 429, and Compass does not evade that. The dashboard links to a pre-filtered search for each |
 | Job-alert mailbox | any | LinkedIn, Naukri, Workday companies, Indeed and others through their own alert emails, read over IMAP (read-only). See [docs/SOURCES.md](docs/SOURCES.md) |
-| Adzuna, Jooble, Careerjet, JSearch (Google for Jobs) | 4 | Official job-search APIs with your keys; switched on per key |
+| Adzuna, Jooble, JSearch (Google for Jobs) | 3 | Official job-search APIs with your keys; switched on per key |
 | Manual leads | any | `POST /api/jobs/manual` scores a posting you found elsewhere |
 
 Boards are found automatically: `python3 scripts/resume.py discover` probes the Y Combinator companies that hire remotely or in India plus `config/company_names.txt` (yours to edit), keeps boards with India or remote-friendly postings, and writes `config/boards.json`. A board that returns 404 three times is disabled automatically.

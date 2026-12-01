@@ -125,7 +125,7 @@ include_internships: false
 # No practical per-company cap; the target-skill cap above is what keeps weak matches out.
 max_jobs_per_company: 1000
 
-# Keyword searches for the job-search APIs (Adzuna, Jooble, Careerjet, JSearch); location is always India.
+# Keyword searches for the job-search APIs (Adzuna, Jooble, JSearch); location is always India.
 search_queries:
   - backend developer
   - backend engineer
