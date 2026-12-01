@@ -116,7 +116,6 @@ AGGREGATORS = [  # (name, source, token, region, priority): remote roles that na
     ("Job alert emails", "jobmail", "", "india", 1),
     ("Adzuna (job search)", "adzuna", "", "india", 3),
     ("Jooble (job search)", "jooble", "", "india", 3),
-    ("Careerjet (job search)", "careerjet", "", "india", 3),
     ("Google for Jobs via JSearch", "jsearch", "", "india", 3),
 ]
 WORKDAY_BLOCKED = {"NVIDIA", "Adobe", "Salesforce", "Walmart Global Tech", "Mastercard", "PayPal", "Capital One", "Wells Fargo", "Citi", "American Express", "Barclays", "Visa", "Dell", "Qualcomm", "Autodesk", "Workday", "Morgan Stanley", "BlackRock", "Micron", "Thomson Reuters", "Honeywell", "Cisco", "ServiceNow", "Intel", "AMD", "HPE", "Red Hat", "Zoom", "Nutanix"}
@@ -181,3 +180,7 @@ CAREER_LINKS = {
     "Chargebee": "https://www.chargebee.com/company/careers/",
     "Hasura": "https://hasura.io/careers/",
 }
+
+
+# Sources that were switched off. Their company rows are disabled and jobs only they found are retired on the next scan.
+RETIRED_SOURCES = {"careerjet"}

@@ -1,4 +1,4 @@
-"""Official job-search APIs: Adzuna, Jooble, Careerjet, and Google-for-Jobs data through JSearch (RapidAPI).
+"""Official job-search APIs: Adzuna, Jooble, and Google-for-Jobs data through JSearch (RapidAPI).
 
 Each runs the keyword searches in `search_queries` (config/preferences.yml) for India, within a per-scan request
 budget, and returns every posting with its real employer. Without a key a source is skipped quietly. Their terms
@@ -103,38 +103,6 @@ class JoobleAdapter(_SearchAdapter):
                                company=r.get("company", ""), url=r.get("link", ""), location=r.get("location", ""),
                                description_text=html_to_text(r.get("snippet", "")), posted_at=posted, country="India"))
         return jobs, bool(d.get("jobs")) and d.get("totalCount", 0) > page * len(d.get("jobs", []))
-
-
-class CareerjetAdapter(_SearchAdapter):
-    """Careerjet public search API (affiliate id). It requires a Referer naming the calling page (we send the public
-    jobs page) and asks for the end user's IP and user agent; we send ours."""
-    name, key_fields, budget_field = "careerjet", ("careerjet_affid",), "careerjet_max_requests"
-
-    def load_state(self, db, settings, prefs) -> None:
-        super().load_state(db, settings, prefs)
-        self.referer = getattr(settings, "careerjet_referer", "")
-
-    def search(self, client, query, page):
-        d = get_json(client, "http://public.api.careerjet.net/search", params={
-            "locale_code": "en_IN", "keywords": query, "location": "India", "affid": self.keys["careerjet_affid"],
-            "sort": "date", "pagesize": 99, "page": page, "user_ip": "0.0.0.0",
-            "user_agent": "compass-job-finder/1.0"},
-            headers={"Referer": getattr(self, "referer", "") or "https://555aaditya.github.io/Compass/"})
-        if d.get("type") not in (None, "JOBS"):
-            return [], False
-        jobs = [RawJob(source=self.name, external_id=r.get("url", ""), title=html_to_text(r.get("title", "")),
-                       company=r.get("company", ""), url=r.get("url", ""), location=r.get("locations", ""),
-                       description_text=html_to_text(r.get("description", "")),
-                       posted_at=_rfc_date(r.get("date")), country="India") for r in d.get("jobs", [])]
-        return jobs, page < int(d.get("pages", 1) or 1)
-
-
-def _rfc_date(s: str | None) -> datetime | None:
-    from email.utils import parsedate_to_datetime
-    try:
-        return parsedate_to_datetime(s) if s else None
-    except (TypeError, ValueError):
-        return None
 
 
 class JSearchAdapter(_SearchAdapter):
