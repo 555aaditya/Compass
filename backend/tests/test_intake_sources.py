@@ -246,3 +246,21 @@ def test_emails_without_jobs_are_retried_later():
     a = JobMailAdapter(imap_factory=box); cfg(a)
     a.fetch("x", "", None)
     assert a.new_seen == {"<alert@x>"}                                              # the message email is not marked read
+
+
+def test_google_alert_links_keep_their_signature():
+    html = ('<a href="https://notifications.googleapis.com/email/redirect?t=AbC-1_x&amp;r=9&amp;s=SIG_99-z">'
+            '<div>Backend Engineer</div><div>Globex</div><div>Pune, India</div></a>')
+    j = parse_alert_html(html)[0]
+    assert j.url == "https://notifications.googleapis.com/email/redirect?t=AbC-1_x&r=9&s=SIG_99-z"   # was cut at "&": HTTP 400
+
+
+def test_relisted_job_updates_its_link(db):
+    from app.services.job_discovery.base import RawJob
+    from app.services.job_discovery.store import upsert_job
+    c = Company(name="Globex", slug="globex", ats="aggregator", board_token="", enabled=False); db.add(c); db.flush()
+    raw = RawJob(source="jobmail", external_id="google:1", title="Backend Engineer", company="Globex", url="https://short", location="Pune")
+    job, _ = upsert_job(db, c, raw); db.flush()
+    raw.url = "https://short&s=SIG"
+    job2, created = upsert_job(db, c, raw)
+    assert not created and job2.apply_url == "https://short&s=SIG"
