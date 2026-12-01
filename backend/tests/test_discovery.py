@@ -412,3 +412,21 @@ def test_every_scan_rechecks_stored_jobs_that_no_source_lists_again(db, wiki):
     assert db.get(Job, stale.id).eligibility == "rejected"      # newer level rule
     assert db.get(Job, expired.id).eligibility == "rejected"    # past the freshness window
     assert db.get(Job, good.id).eligibility == "eligible"       # untouched: the re-check never promotes or demotes good jobs
+
+
+def test_removed_source_is_disabled_and_its_jobs_retired(db, wiki):
+    from app.models import Company, Job, JobSource
+    sync_wiki(db, wiki, set())
+    c = Company(name="Careerjet (job search)", slug="cj", ats="careerjet", board_token="", enabled=True, priority=3)
+    emp = Company(name="Globex", slug="globex", ats="aggregator", board_token="", enabled=False)
+    db.add_all([c, emp]); db.flush()
+    only = Job(dedup_key="a", company_id=emp.id, title="Backend Engineer", title_norm="x", apply_url="https://a", eligibility="eligible", score=80)
+    both = Job(dedup_key="b", company_id=emp.id, title="Data Engineer", title_norm="y", apply_url="https://b", eligibility="eligible", score=80)
+    db.add_all([only, both]); db.flush()
+    db.add_all([JobSource(job_id=only.id, source="careerjet", external_id="1", url="https://a"),
+                JobSource(job_id=both.id, source="careerjet", external_id="2", url="https://b"),
+                JobSource(job_id=both.id, source="adzuna", external_id="9", url="https://b")]); db.commit()
+    run_scan(db, client=transport({}))
+    assert db.get(Company, c.id).enabled is False
+    assert db.get(Job, only.id).active is False and db.get(Job, only.id).status == "expired"   # only Careerjet found it
+    assert db.get(Job, both.id).active is True                                                  # Adzuna found it too
