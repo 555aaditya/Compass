@@ -56,14 +56,15 @@ def export_snapshot(db: Session, out_dir: Path, min_score: float = 55, per_compa
     return len(rows)
 
 
-def export_full(db: Session, out_dir: Path, password: str, repo: str, min_score: float = 55) -> int:
+def export_full(db: Session, out_dir: Path, password: str, repo: str, min_score: float = 55, min_tier: int = 3) -> int:
     """Every job scoring min_score+ that passes the rules, from every source and with no per-company cap, encrypted with
     the page password so alert-email and search-API jobs are not republished in the open. Removed jobs are left out."""
     from app.snapshot.crypto import encrypt_json
     jobs = db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility.in_(["eligible", "uncertain"]),
                                         Job.score >= min_score, Job.status != "not_interested")
                       .order_by(Job.score.desc())).all()
-    rows = [{"key": j.dedup_key, "company": j.company.name, "title": j.title, "location": j.location, "work_mode": j.work_mode,
+    jobs = [j for j in jobs if (j.analysis or {}).get("company_tier", 3) <= min_tier]
+    rows = [{"key": j.dedup_key, "tier": (j.analysis or {}).get("company_tier", 3), "company": j.company.name, "title": j.title, "location": j.location, "work_mode": j.work_mode,
              "score": j.score, "category": j.category, "eligibility": j.eligibility, "status": j.status,
              "apply_url": j.apply_url, "found": j.first_seen_at.strftime("%Y-%m-%d"),
              "relocation": ((j.analysis or {}).get("location_compatibility") or {}).get("status") == "abroad",

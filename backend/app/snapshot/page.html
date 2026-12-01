@@ -49,7 +49,7 @@ header h1{margin:0;font-size:22px;letter-spacing:-.01em}
 .sub{color:var(--muted);font-size:13px;margin-top:2px}
 .why{color:var(--muted);font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
-.tag.reloc{border-color:var(--accent);color:var(--accent)}
+.tag.reloc{border-color:var(--accent);color:var(--accent)}.tag.t1{border-color:var(--green);color:var(--green);font-weight:600}.tag.t2{border-color:var(--blue);color:var(--blue)}
 .src,.date{color:var(--muted);font-size:13px}.date{white-space:nowrap}
 .acts{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .applied-toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
@@ -145,7 +145,7 @@ function draw(){
   $("list").innerHTML=head+(rows.length?rows.map(j=>{const m=marks[j.key]||{};return `<div class="row${m.applied?" applied":""}" data-k="${esc(j.key)}">
     <div><span class="score ${cls(j.score)}">${Math.round(j.score)}</span></div>
     <div class="role"><a href="${esc(j.apply_url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
-      ${j.relocation?'<span class="tag reloc">relocation</span>':""}${j.eligibility==="uncertain"?'<span class="tag" title="Experience or location not fully confirmed">check</span>':""}
+      ${j.tier<=2?`<span class="tag t${j.tier}">T${j.tier}</span>`:""}${j.relocation?'<span class="tag reloc">relocation</span>':""}${j.eligibility==="uncertain"?'<span class="tag" title="Experience or location not fully confirmed">check</span>':""}
       <div class="sub">${esc(j.company)} · ${esc(j.location)}${j.work_mode&&j.work_mode!=="unknown"?" · "+esc(j.work_mode):""}</div>
       ${j.why?`<div class="why" title="${esc(j.why)}">${esc(j.why)}</div>`:""}</div>
     <div class="src">${esc(j.source)}</div><div class="date">${esc(j.found)}</div>

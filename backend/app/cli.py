@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         with SessionLocal() as db:
             if s.page_password:
                 from app.snapshot.export import export_full
-                print(f"Wrote {export_full(db, Path(a.out), s.page_password, s.page_repo)} jobs (encrypted, every source) to {a.out}")
+                print(f"Wrote {export_full(db, Path(a.out), s.page_password, s.page_repo, min_tier=load_preferences(db).min_company_tier)} jobs (encrypted, every source) to {a.out}")
             else:
                 print(f"Wrote {export_snapshot(db, Path(a.out), per_company=load_preferences(db).max_jobs_per_company)} jobs to {a.out}")
         return 0

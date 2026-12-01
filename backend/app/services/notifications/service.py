@@ -51,6 +51,7 @@ def notify_new_matches(db: Session, channels: dict[str, Channel], prefs: Prefere
         Job.status.in_(["discovered", "shortlisted", "resume_generated", "awaiting_approval"])
     ).order_by(Job.score.desc())).all()
     # jobs from your own saved alerts are judged on the title alone, so a matching role is enough to tell you
+    candidates = [j for j in candidates if (j.analysis or {}).get("company_tier", 3) <= prefs.min_company_tier]
     jobs = [j for j in candidates if j.score >= prefs.min_match_score
             or ((j.analysis or {}).get("from_alert") and (j.analysis or {}).get("role_match"))]
     per_company: dict[int, int] = {}
