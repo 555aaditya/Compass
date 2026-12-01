@@ -215,3 +215,34 @@ def test_google_job_alert_cards_are_read_and_its_own_links_ignored():
         ("google", "Platform Engineer", "Initech", "Bengaluru, Karnataka, India")]
     again = parse_alert_html(GOOGLE_ALERT.replace("CARD1", "OTHERTOKEN"))
     assert again[0].job_id == jobs[0].job_id          # same job in a later email keeps its id despite a new redirect token
+
+
+NAUKRI_RECO = """<table><tr><td><a href="https://www.naukri.com/jd/job-listings-python-data-science-intern-blazop-remote-0-to-5-years-261126500733?xp=1&uid=1">
+<div>Python &amp; Data Science Intern</div><div>Blazop</div><div>3.8</div><div>No fixed duration</div><div>Internship</div></a></td></tr>
+<tr><td><a href="https://www.naukri.com/mnjuser/recommendedjobs">View All Recommendations</a></td></tr></table>"""
+
+NAUKRI_INVITE_HTML = """<div>Aaditya Sinha, you're invited to apply to this job</div><div>Blubridge</div><div>AI ML / Data Science Engineer</div>
+<div>Chennai</div><div>0 - 1 years</div><div>6.0 lacs - 10.0 lacs</div><a href="http://my.naukri.com/AL/ResdexRMJMail/alid/x?token=SECRET">Apply now</a>
+<div>Python, Machine Learning</div>"""
+
+
+def test_naukri_recommendation_and_recruiter_invite():
+    reco = parse_alert_html(NAUKRI_RECO)
+    assert [(j.site, j.title, j.company) for j in reco] == [("naukri", "Python & Data Science Intern", "Blazop")]
+    assert "uid=" not in reco[0].url and reco[0].url.endswith("261126500733")      # personal tracking dropped
+    m = EmailMessage()
+    m["Subject"], m["From"], m["Message-ID"] = "✉️ Job | AI ML / Data Science Engineer in Chennai", "Blubridge <x@naukri.com>", "<n1@x>"
+    m["Date"] = "Mon, 30 Nov 2026 10:00:00 +0000"
+    m.set_content("x"); m.add_alternative(NAUKRI_INVITE_HTML, subtype="html")
+    _, _, jobs = message_jobs(bytes(m))
+    j = jobs[0]
+    assert (j.title, j.company, j.location) == ("AI ML / Data Science Engineer", "Blubridge", "Chennai")
+    assert "SECRET" not in j.url and "my.naukri.com" not in j.url                   # the auto-login link is never kept
+    assert "0 - 1 years" in j.snippet
+
+
+def test_emails_without_jobs_are_retried_later():
+    box = FakeIMAP([mail("<p>Prince just messaged you</p>", mid="<msg@x>"), mail(LINKEDIN_HTML, mid="<alert@x>")])
+    a = JobMailAdapter(imap_factory=box); cfg(a)
+    a.fetch("x", "", None)
+    assert a.new_seen == {"<alert@x>"}                                              # the message email is not marked read
