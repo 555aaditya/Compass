@@ -84,6 +84,14 @@ def parse(title: str, description: str) -> Experience:
             mins.append(found[0])
             maxs.append(found[1])
             ex.evidence.append(sent[:160])
+    # years written in the title ("Backend Engineer | 3-6 Years") are a requirement even without the word "experience"
+    tm = RANGE_RE.search(title) or SINGLE_RE.search(title)
+    if tm:
+        lo = float(tm.group(1))
+        hi = float(tm.group(2)) if tm.re is RANGE_RE and tm.group(2) else lo
+        mins.append(lo)
+        maxs.append(hi)
+        ex.evidence.append(f"title: {title[:120]}")
     ex.fresher_friendly = bool(FRESHER_RE.search(description) or FRESHER_RE.search(title))
     if prefs:
         ex.preferred_min = max(prefs)
