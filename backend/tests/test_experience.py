@@ -253,3 +253,14 @@ def test_relocation_preferences_from_yaml(tmp_path):
     f.write_text("relocation:\n  enabled: true\n  countries: [Germany]\n")
     p = Preferences.from_yaml(f)
     assert p.allow_relocation_outside_india is True and p.relocation_countries == ["Germany"]
+
+
+def test_years_and_levels_written_in_titles():
+    assert parse("Software Engineer (Backend| Python| Docker| Kubernetes| 3-6 Years)", "").min_required == 3
+    assert parse("Backend Developer - 0-2 Years", "").min_required == 0
+    for t in ("Software Engineering Technical Leader (Backend| Python| 8 Years)", "Software Engineering PMTS (NodeJs, Javascript)",
+              "Urgent Job Opening For Mean Stack Developer",
+              "Opening for Python Developer"):
+        assert ev(t, "fresher").status == "rejected", t
+    assert ev("Software Engineer (Backend| Python| Docker| Kubernetes| 3-6 Years)", "").status == "rejected"
+    assert ev("Python Developer (0-1 Years)", "").status == "eligible"
