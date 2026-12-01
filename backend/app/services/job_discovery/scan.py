@@ -16,7 +16,7 @@ from app.models import Company, Job, JobSkill, JobSource, ScanHistory, UserSetti
 from app.services.candidate_profile.sync import export_profile
 from app.services.job_discovery.aggregators import AGGREGATOR_SOURCES
 from app.services.job_discovery.base import BotChallengeError, SourceError, make_client
-from app.services.job_discovery.store import canonical_company
+from app.services.job_discovery.store import canonical_company, retire_sources
 from app.services.job_discovery.store import slugify
 from app.services.job_discovery.registry import ADAPTERS
 from app.services.job_discovery.store import upsert_job
@@ -93,6 +93,7 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
     scan = ScanHistory()
     db.add(scan)
     db.commit()
+    retire_sources(db)
     own_client = client is None
     client = client or make_client()
     settings = get_settings()
