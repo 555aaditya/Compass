@@ -10,7 +10,7 @@ from app.services.job_matching.experience import FRESHER_RE
 from app.services.job_matching.preferences import Preferences
 
 SENIOR_RE = re.compile(
-    r"\b(senior|sr\.?|(?<!technical )staff|principal|principle|lead|manager|director|head of|vp|vice president|architect|"
+    r"\b(senior|sr\.?|(?<!technical )staff|principal|principle|leader|leadership|pmts|smts|lmts|lead|manager|director|head of|vp|vice president|architect|"
     r"distinguished|fellow|sde[\s-]*(?:iii|3|iv|4)|sde[\s-]*ii\b|sde[\s-]*2|(?:engineer|engineering|developer|scientist|analyst)\W*(?:iii|iv|ii)\b|\bl[5-9]\b|level\s*[3-9]|intermediate|mid[\s-]level|(?:engineer|developer)\s+[2-9]\b|\s(?:iii|iv)\b|\b(?:am|avp|vp|svp|evp)\b)\b", re.I)
 NON_TECH_RE = re.compile(
     r"\b(sales|marketing|recruit\w*|talent|account (?:executive|manager)|customer success|support specialist|"
@@ -31,6 +31,7 @@ NON_SWE2_RE = re.compile(
     r"customer engineer|sales|pre[\s-]?sales|research analyst|business analyst|program(?:me)? manager|"
     r"creative|developer (?:engagement|community)|optical|silicon|\bsoc\b|design verification|validation engineer|"
     r"controls (?:engineer|deployment)|ict design|manufacturing|pcba|administrator|hiring for|jobs in|walk[\s-]?in|"
+    r"urgent(?:ly)?|job opening|opening for|vacancy|"
     r"dceo|wireless|network development|\brf\b|asic|fpga|vlsi|pcb|community (?:manager|engineer)|clinical|genomics?|biolog\w*|chemist\w*)\b", re.I)
 CONTRACT_RE = re.compile(r"\b(part[\s-]?time|contract(?:or|ual)?|freelanc\w*|temporary|temp\b|fixed[\s-]term|gig)\b", re.I)
 DEPARTMENT_RE = re.compile(r"^Department:\s*(.+)$", re.M)
