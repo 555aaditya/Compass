@@ -22,7 +22,7 @@ from app.services.job_discovery.base import RawJob, SourceError
 log = logging.getLogger(__name__)
 ALERT_MARK = "Source: job alert email"
 # bumped when the parser improves, so emails read by an older parser are read again (jobs keep stable ids: no duplicates)
-SEEN_KEY = "jobmail_seen:v2"
+SEEN_KEY = "jobmail_seen:v3"
 
 # (site, pattern, canonical URL builder). The first group is the stable id.
 JOB_LINKS = [
@@ -41,7 +41,9 @@ JOB_LINKS = [
     ("lever", re.compile(r"(jobs\.lever\.co/[^/\s\"']+/[0-9a-f-]{36})", re.I), lambda m: f"https://{m.group(1)}"),
     ("ashby", re.compile(r"(jobs\.ashbyhq\.com/[^/\s\"']+/[0-9a-f-]{36})", re.I), lambda m: f"https://{m.group(1)}"),
     # Google job alerts link every card through an opaque redirect; the card itself holds title, company, location
-    ("google", re.compile(r"(notifications\.googleapis\.com/email/redirect\?t=[\w-]+)", re.I), lambda m: f"https://{m.group(1)}"),
+    # the whole link is kept: Google signs it (&s=...) and rejects a shortened one with HTTP 400
+    ("google", re.compile(r"(notifications\.googleapis\.com/email/redirect\?t=[\w-]+)(?:[&;]|&amp;)?[^\s\"'<>]*", re.I),
+     lambda m: "https://" + m.group(0).replace("&amp;", "&")),
 ]
 GOOGLE_HEADER = re.compile(r"\bjobs (?:at|in|near)\b|\bOR\b")
 SEP = re.compile(r"\s*[·•|]\s*|\s+-\s+")
