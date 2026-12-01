@@ -9,7 +9,7 @@ from app.models import Company, Job, Notification
 from app.services.candidate_profile.sync import sync_wiki
 from app.services.job_discovery.mail_intake import JobMailAdapter, message_jobs, parse_alert_html
 from app.services.job_discovery.scan import run_scan
-from app.services.job_discovery.search_apis import AdzunaAdapter, CareerjetAdapter, JoobleAdapter, JSearchAdapter
+from app.services.job_discovery.search_apis import AdzunaAdapter, JoobleAdapter, JSearchAdapter
 from app.services.job_discovery.store import canonical_company, company_key
 from app.services.job_matching.preferences import Preferences
 
@@ -140,20 +140,11 @@ def test_adzuna_and_budget():
     assert AdzunaAdapter().fetch("Adzuna", "", None) == []               # no key: skipped
 
 
-def test_jooble_careerjet_jsearch():
+def test_jooble_and_jsearch():
     j = ready(JoobleAdapter(), jooble_api_key="k").fetch("J", "", client_for({"jooble.org/api/k": {"totalCount": 1, "jobs": [
         {"id": 7, "title": "Backend Developer", "company": "Globex", "link": "https://jooble/7", "location": "Pune",
          "snippet": "0-2 years", "updated": RECENT[:19]}]}}))
     assert j[0].company == "Globex" and j[0].posted_at is not None
-    seen = {}
-    def cj_handler(req):
-        seen["referer"] = req.headers.get("referer")
-        return httpx.Response(200, json={"type": "JOBS", "pages": 1, "jobs": [
-            {"title": "SDE", "company": "Initech", "url": "https://cj/1", "locations": "Hyderabad", "description": "Java",
-             "date": "Sat, 28 Nov 2026 10:00:00 GMT"}]})
-    cj = ready(CareerjetAdapter(), careerjet_affid="a").fetch("C", "", httpx.Client(transport=httpx.MockTransport(cj_handler)))
-    assert seen["referer"]                                                # Careerjet refuses calls without a Referer
-    assert cj[0].title == "SDE" and cj[0].posted_at.year == 2026
     js = ready(JSearchAdapter(), jsearch_api_key="r").fetch("G", "", client_for({"jsearch.p.rapidapi.com/search-v2": {"data": {"cursor": "x", "jobs": [
         {"job_id": "g1", "job_title": "Software Engineer", "employer_name": "Hooli", "job_apply_link": "https://hooli/1",
          "job_city": "Bengaluru", "job_country": "IN", "job_description": "Build APIs in Python",
