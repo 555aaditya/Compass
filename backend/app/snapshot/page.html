@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compass jobs</title><meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif;--muted:#888;--line:#8884;--accent:#4f46e5}
+body{margin:0 auto;max-width:1600px;padding:16px}
+input,select,button{font:inherit;padding:6px 8px;margin:0 6px 8px 0}
+button{cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:Canvas}
+.nw{white-space:nowrap}td.loc{max-width:300px}small{color:var(--muted)}a{color:var(--accent)}
+.s{font-weight:600}.excellent{color:#059669}.strong{color:#0284c7}.moderate{color:#d97706}
+tr.applied td{opacity:.6}tr.applied td.act{opacity:1}
+#lock{max-width:420px;margin:12vh auto;display:grid;gap:8px}
+#bar{display:flex;flex-wrap:wrap;align-items:center}
+.pending{color:#d97706}.ok{color:#059669}.err{color:#dc2626}
+.x{border:1px solid var(--line);background:none;border-radius:4px;padding:2px 8px}
+</style></head><body>
+<form id="lock" hidden>
+  <h1>Compass jobs</h1>
+  <p><small>The job list is encrypted. Enter your page password (the PAGE_PASSWORD repository secret).</small></p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+  <label><input id="remember" type="checkbox"> Remember on this device</label>
+  <button>Unlock</button><p id="lockmsg" class="err"></p>
+</form>
+<main id="app" hidden>
+  <h1>Compass jobs</h1>
+  <p><small id="meta"></small></p>
+  <div id="bar">
+    <input id="q" placeholder="Search role, company, location">
+    <select id="min"><option value="55">55+</option><option value="70">70+</option><option value="85">85+</option></select>
+    <select id="src"><option value="">All sources</option></select>
+    <select id="el"><option value="">Eligible + uncertain</option><option value="eligible">Eligible only</option></select>
+    <label><input id="showApplied" type="checkbox" checked> Show applied</label>
+    <button id="sync" type="button">Sync</button><span id="syncmsg"></span>
+    <button id="tokenBtn" type="button" class="x">GitHub token</button>
+    <button id="lockBtn" type="button" class="x">Lock</button>
+  </div>
+  <table><thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Location</th><th class="nw">Source</th><th class="nw">Found</th>
+    <th class="nw">Applied</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <p><small>Applied and Remove are saved in this browser at once. Sync sends them (encrypted) to the repository; the next scan
+  marks those jobs and stops alerting about them.</small></p>
+</main>
+<script>
+const REPO="__REPO__", BRANCH="feedback", FILE="feedback.enc.json";
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},
+  del(k){try{localStorage.removeItem(k)}catch{}}};
+let D=null, PW=null, marks=store.get("compass_marks",{}), dirty=store.get("compass_dirty",false);
+
+async function key(pw,salt,iter){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function decrypt(blob,pw){const k=await key(pw,unb64(blob.salt),blob.iter);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(blob.iv)},k,unb64(blob.ct))))}
+async function encrypt(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=250000;
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await key(pw,salt,iter),new TextEncoder().encode(JSON.stringify(obj)));
+  return {v:1,kdf:"PBKDF2-SHA256",iter,salt:b64(salt),iv:b64(iv),ct:b64(ct)}}
+
+async function unlock(pw){
+  const blob=await (await fetch("jobs.enc.json?t="+Date.now(),{cache:"no-store"})).json();
+  D=await decrypt(blob,pw); PW=pw;
+  for(const j of D.jobs){ if(j.status==="applied" && !marks[j.key]) marks[j.key]={applied:true} }
+  const srcs=[...new Set(D.jobs.flatMap(j=>j.source.split(", ")))].sort();
+  $("src").innerHTML='<option value="">All sources</option>'+srcs.map(s=>`<option>${esc(s)}</option>`).join("");
+  $("lock").hidden=true; $("app").hidden=false; draw(); syncState();
+}
+function draw(){
+  const q=$("q").value.toLowerCase(), m=+$("min").value, s=$("src").value, e=$("el").value, sa=$("showApplied").checked;
+  const rows=D.jobs.filter(j=>!(marks[j.key]||{}).removed && j.score>=m && (!s||j.source.split(", ").includes(s)) && (!e||j.eligibility===e)
+    && (sa||!(marks[j.key]||{}).applied) && (j.company+" "+j.title+" "+j.location).toLowerCase().includes(q));
+  $("rows").innerHTML=rows.map(j=>{const mk=marks[j.key]||{};return `<tr class="${mk.applied?"applied":""}" data-k="${esc(j.key)}">
+    <td class="s ${esc(j.category)}">${Math.round(j.score)}</td><td>${esc(j.company)}</td>
+    <td><a href="${esc(j.apply_url)}" rel="noopener noreferrer" target="_blank">${esc(j.title)}</a>${j.eligibility==="uncertain"?" <small>(uncertain)</small>":""}
+      ${j.why?`<br><small>${esc(j.why)}</small>`:""}</td>
+    <td class="loc">${esc(j.location)} <small>${esc(j.work_mode)}</small>${j.relocation?" <small><b>relocation offered</b></small>":""}</td>
+    <td class="nw"><small>${esc(j.source)}</small></td><td class="nw">${esc(j.found)}</td>
+    <td class="act nw"><input type="checkbox" data-act="applied" ${mk.applied?"checked":""} aria-label="Applied"></td>
+    <td class="act nw"><button class="x" data-act="remove" title="Not relevant: hide it and stop alerts">Remove</button></td></tr>`}).join("");
+  const hidden=D.jobs.filter(j=>(marks[j.key]||{}).removed).length;
+  $("meta").textContent=`${D.jobs.length} jobs scoring 55+ from every source, generated ${D.generated_at} (updates when a scan runs). Showing ${rows.length}`+
+    (hidden?`, ${hidden} removed`:"")+".";
+}
+function mark(k,patch){marks[k]={...(marks[k]||{}),...patch,at:new Date().toISOString()};store.set("compass_marks",marks);dirty=true;store.set("compass_dirty",true);syncState();draw()}
+function syncState(){$("syncmsg").textContent=dirty?" unsynced changes":"";$("syncmsg").className=dirty?"pending":""}
+$("rows").addEventListener("click",ev=>{const t=ev.target, k=t.closest("tr")?.dataset.k; if(!k) return;
+  if(t.dataset.act==="applied") mark(k,{applied:t.checked});
+  if(t.dataset.act==="remove") mark(k,{removed:true})});
+
+async function gh(path,opts={}){const tok=store.get("compass_token",""); if(!tok) throw new Error("Set a GitHub token first (GitHub token button).");
+  const r=await fetch(`https://api.github.com/repos/${REPO}/${path}`,{...opts,headers:{Authorization:`Bearer ${tok}`,Accept:"application/vnd.github+json",...(opts.headers||{})}});
+  if(r.status===404) return null; if(!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0,120)}`); return r.json()}
+async function sync(){
+  $("syncmsg").textContent=" syncing…";$("syncmsg").className="pending";
+  try{
+    let cur=await gh(`contents/${FILE}?ref=${BRANCH}`);
+    if(cur===null){const branch=await gh(`git/ref/heads/${BRANCH}`);
+      if(branch===null){const main=await gh("git/ref/heads/main");
+        await gh("git/refs",{method:"POST",body:JSON.stringify({ref:`refs/heads/${BRANCH}`,sha:main.object.sha})})}}
+    const blob=await encrypt({updated:new Date().toISOString(),items:marks},PW);
+    const content=btoa(unescape(encodeURIComponent(JSON.stringify(blob))));
+    await gh(`contents/${FILE}`,{method:"PUT",body:JSON.stringify({message:"Update jobs-page feedback",content,branch:BRANCH,...(cur?{sha:cur.sha}:{})})});
+    dirty=false;store.set("compass_dirty",false);$("syncmsg").textContent=" synced";$("syncmsg").className="ok";
+  }catch(err){$("syncmsg").textContent=" "+err.message;$("syncmsg").className="err"}
+}
+$("sync").onclick=sync;
+$("tokenBtn").onclick=()=>{const t=prompt("GitHub fine-grained token with Contents: read and write on this repository only. Stored in this browser.",store.get("compass_token",""));
+  if(t!==null){t.trim()?store.set("compass_token",t.trim()):store.del("compass_token")}};
+$("lockBtn").onclick=()=>{store.del("compass_pw");location.reload()};
+["q","min","src","el","showApplied"].forEach(i=>$(i).addEventListener("input",draw));
+$("lock").onsubmit=async ev=>{ev.preventDefault();const pw=$("pw").value;
+  try{await unlock(pw); if($("remember").checked) store.set("compass_pw",pw)}catch{$("lockmsg").textContent="Wrong password, or the list is not published yet."}};
+(async()=>{const saved=store.get("compass_pw",null); if(saved){try{await unlock(saved);return}catch{store.del("compass_pw")}} $("lock").hidden=false})();
+</script></body></html>
