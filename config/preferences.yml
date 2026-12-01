@@ -113,6 +113,10 @@ roles:
 # Any posting that is still active counts. 365 is the practical "no age limit": search feeds cannot prove a job is still
 # open, so they expire entries by this age, and a much larger value would keep dead listings forever.
 freshness_days: 365
+# Which companies to show on the jobs page and in Telegram (tiers live in config/company_tiers.yml):
+# 1 = Tier-1 only, 2 = Tier-1 and Tier-2, 3 = every company. Jobs from other companies stay in the database.
+min_company_tier: 2
+
 # Relocation mode: roles outside India count when the posting offers relocation or visa sponsorship
 # (for example "we'll help get you there and cover housing"). They are labelled "relocation offered".
 relocation:
