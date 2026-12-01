@@ -54,3 +54,27 @@ def export_snapshot(db: Session, out_dir: Path, min_score: float = 55, per_compa
                                                    "jobs": rows}, indent=1))
     (out_dir / "index.html").write_text(PAGE, encoding="utf-8")
     return len(rows)
+
+
+def export_full(db: Session, out_dir: Path, password: str, repo: str, min_score: float = 55) -> int:
+    """Every job scoring min_score+ that passes the rules, from every source and with no per-company cap, encrypted with
+    the page password so alert-email and search-API jobs are not republished in the open. Removed jobs are left out."""
+    from app.snapshot.crypto import encrypt_json
+    jobs = db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility.in_(["eligible", "uncertain"]),
+                                        Job.score >= min_score, Job.status != "not_interested")
+                      .order_by(Job.score.desc())).all()
+    rows = [{"key": j.dedup_key, "company": j.company.name, "title": j.title, "location": j.location, "work_mode": j.work_mode,
+             "score": j.score, "category": j.category, "eligibility": j.eligibility, "status": j.status,
+             "apply_url": j.apply_url, "found": j.first_seen_at.strftime("%Y-%m-%d"),
+             "relocation": ((j.analysis or {}).get("location_compatibility") or {}).get("status") == "abroad",
+             "why": "; ".join((j.analysis or {}).get("why_matches", [])[:2])[:220],
+             "source": ", ".join(sorted({label(src.source, src.external_id) for src in j.sources}))} for j in jobs]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    payload = {"generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "jobs": rows}
+    (out_dir / "jobs.enc.json").write_text(json.dumps(encrypt_json(payload, password)))
+    page = (Path(__file__).with_name("page.html")).read_text(encoding="utf-8").replace("__REPO__", repo)
+    (out_dir / "index.html").write_text(page, encoding="utf-8")
+    stale = out_dir / "jobs.json"
+    if stale.exists():
+        stale.unlink()   # never leave the old open list next to the locked one
+    return len(rows)
