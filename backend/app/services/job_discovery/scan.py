@@ -25,6 +25,7 @@ from app.services.job_matching.candidate_index import CandidateIndex
 from app.services.job_matching.preferences import Preferences
 from app.services.job_matching.requirements import extract_requirements
 from app.services.job_matching.scoring import score_job
+from app.services.job_matching.tiers import agency
 from app.services.job_matching.settings import load_preferences
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,8 @@ def evaluate_job(db: Session, job: Job, idx: CandidateIndex, prefs: Preferences,
     """Apply eligibility + scoring to a stored job and persist the result."""
     e = elig_mod.evaluate(job.title, job.location, job.description, job.posted_at, prefs,
                           remote_flag=remote_flag, country=country)
+    if job.company and agency(job.company.name):
+        e.reject("Recruiter or staffing agency, not the employer")
     job.eligibility, job.eligibility_reasons = e.status, e.reasons
     job.work_mode, job.experience_min, job.experience_max = e.work_mode, e.experience_min, e.experience_max
     reqs = extract_requirements(job.title, job.description)
@@ -53,6 +56,8 @@ def recheck_stored(db: Session, prefs: Preferences) -> int:
     n = 0
     for job in db.scalars(select(Job).where(Job.active.is_(True), Job.eligibility != "rejected")):
         e = elig_mod.evaluate(job.title, job.location, job.description, job.posted_at, prefs)
+        if job.company and agency(job.company.name):
+            e.reject("Recruiter or staffing agency, not the employer")
         if e.status == "rejected":
             job.eligibility, job.eligibility_reasons = "rejected", e.reasons
             job.score, job.category, job.analysis, job.score_breakdown = None, "rejected", {}, {}
@@ -151,6 +156,8 @@ def run_scan(db: Session, client: httpx.Client | None = None, only: list[str] | 
                         continue  # missing required fields: never fabricate
                     e = elig_mod.evaluate(raw.title, raw.location, raw.description_text, raw.posted_at, prefs,
                                           remote_flag=raw.remote_flag, country=raw.country)
+                    if agency(raw.company):
+                        e.reject("Recruiter or staffing agency, not the employer")
                     if e.status == "rejected":
                         stat["rejected"] += 1
                         key = re.sub(r"\d+\+? years.*|\(.*|:.*", "", e.rejections[0]).strip() if e.rejections else "rejected"

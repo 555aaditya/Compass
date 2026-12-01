@@ -8,6 +8,7 @@ from app.services.job_matching.candidate_index import CandidateIndex
 from app.services.job_matching.eligibility import Eligibility
 from app.services.job_matching.preferences import Preferences
 from app.services.job_matching.requirements import Requirement
+from app.services.job_matching.tiers import tier_of
 from app.services.job_matching.vocab import find_terms
 
 STRENGTH = {"demonstrated": 1.0, "practically_used": 0.8, "declared": 0.6, "familiar": 0.45, "missing": 0.0, "do_not_claim": 0.0}
@@ -186,6 +187,7 @@ def score_job(*, title: str, description: str, posted_at: datetime | None, reqs:
                                          "preferred_min": elig.preferred_experience,
                                          "fresher_friendly": elig.is_fresher_friendly},
             "location_compatibility": {"status": elig.location_ok, "work_mode": elig.work_mode},
+            "company_tier": tier_of(company) if company else 3,
             "from_alert": from_alert, "role_match": role_relevance(title, prefs) >= 0.85,
             "why_matches": why, "weaknesses": weaknesses, "recommended_emphasis": emphasis,
         },
