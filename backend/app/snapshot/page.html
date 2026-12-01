@@ -1,53 +1,124 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Compass jobs</title><meta name="robots" content="noindex,nofollow">
 <style>
-:root{color-scheme:light dark;font-family:system-ui,sans-serif;--muted:#888;--line:#8884;--accent:#4f46e5}
-body{margin:0 auto;max-width:1600px;padding:16px}
-input,select,button{font:inherit;padding:6px 8px;margin:0 6px 8px 0}
+:root{--bg:#fafafa;--card:#fff;--text:#111827;--muted:#6b7280;--line:#e5e7eb;--accent:#4f46e5;--accent-soft:#eef2ff;
+  --green:#059669;--blue:#2563eb;--amber:#d97706;--red:#dc2626;--radius:10px;font-family:Inter,system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0d12;--card:#12151c;--text:#e5e7eb;--muted:#8b93a3;--line:#232836;--accent:#818cf8;--accent-soft:#1e2240}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 48px}
+input,select,button{font:inherit;color:inherit}
 button{cursor:pointer}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
-th{position:sticky;top:0;background:Canvas}
-.nw{white-space:nowrap}td.loc{max-width:300px}small{color:var(--muted)}a{color:var(--accent)}
-.s{font-weight:600}.excellent{color:#059669}.strong{color:#0284c7}.moderate{color:#d97706}
-tr.applied td{opacity:.6}tr.applied td.act{opacity:1}
-#lock{max-width:420px;margin:12vh auto;display:grid;gap:8px}
-#bar{display:flex;flex-wrap:wrap;align-items:center}
-.pending{color:#d97706}.ok{color:#059669}.err{color:#dc2626}
-.x{border:1px solid var(--line);background:none;border-radius:4px;padding:2px 8px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.field{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;outline:none}
+.field:focus{border-color:var(--accent)}
+/* lock screen */
+#lock{min-height:80vh;display:grid;place-items:center}
+#lock .box{width:min(360px,100%);display:grid;gap:12px}
+#lock h1{margin:0;font-size:22px}
+#lock p{margin:0;color:var(--muted)}
+.err{color:var(--red)}
+/* header */
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+#meta{color:var(--muted);margin-top:2px}
+.right{display:flex;align-items:center;gap:8px;position:relative}
+#syncmsg{color:var(--muted);font-size:13px}#syncmsg.ok{color:var(--green)}#syncmsg.err{color:var(--red)}
+.menu{position:absolute;right:0;top:40px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:6px;display:grid;min-width:180px;box-shadow:0 8px 24px #0002;z-index:5}
+.menu button{text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px}
+.menu button:hover{background:var(--accent-soft)}
+/* toolbar */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .field[type=search]{flex:1;min-width:220px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:7px 12px}.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.toggle{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+/* list */
+.list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) 170px 92px 150px;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.head{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 16px;background:var(--bg)}
+.score{display:inline-grid;place-items:center;width:40px;height:28px;border-radius:7px;font-weight:700;font-size:13px}
+.excellent{background:#05966922;color:var(--green)}.strong{background:#2563eb22;color:var(--blue)}.moderate{background:#d9770622;color:var(--amber)}
+.role a{color:var(--text);font-weight:600;text-decoration:none}.role a:hover{color:var(--accent);text-decoration:underline}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.why{color:var(--muted);font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.tag.reloc{border-color:var(--accent);color:var(--accent)}
+.src,.date{color:var(--muted);font-size:13px}.date{white-space:nowrap}
+.acts{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.applied-toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
+.x:hover{color:var(--red);background:#dc262614}
+.row.applied .role a,.row.applied .sub{opacity:.55}
+.empty{padding:32px;text-align:center;color:var(--muted)}
+footer{color:var(--muted);font-size:12px;margin-top:14px}
+dialog{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--text);max-width:520px;padding:20px}
+dialog::backdrop{background:#0006}
+dialog h2{margin:0 0 8px;font-size:17px}dialog ol{padding-left:18px;color:var(--muted)}dialog code{font-size:12px}
+@media (max-width:820px){.row{grid-template-columns:44px minmax(0,1fr);gap:8px 12px}.row .src,.row .date{display:none}
+  .row .acts{grid-column:2;justify-content:flex-start}.row.head{display:none}}
 </style></head><body>
-<form id="lock" hidden>
-  <h1>Compass jobs</h1>
-  <p><small>The job list is encrypted. Enter your page password (the PAGE_PASSWORD repository secret).</small></p>
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
-  <label><input id="remember" type="checkbox"> Remember on this device</label>
-  <button>Unlock</button><p id="lockmsg" class="err"></p>
-</form>
-<main id="app" hidden>
-  <h1>Compass jobs</h1>
-  <p><small id="meta"></small></p>
-  <div id="bar">
-    <input id="q" placeholder="Search role, company, location">
-    <select id="min"><option value="55">55+</option><option value="70">70+</option><option value="85">85+</option></select>
-    <select id="src"><option value="">All sources</option></select>
-    <select id="el"><option value="">Eligible + uncertain</option><option value="eligible">Eligible only</option></select>
-    <label><input id="showApplied" type="checkbox" checked> Show applied</label>
-    <button id="sync" type="button">Sync</button><span id="syncmsg"></span>
-    <button id="tokenBtn" type="button" class="x">GitHub token</button>
-    <button id="lockBtn" type="button" class="x">Lock</button>
+
+<form id="lock" hidden><div class="box">
+  <h1>Compass</h1>
+  <p>Your job list is encrypted. Enter the page password.</p>
+  <input id="pw" class="field" type="password" placeholder="Password" autocomplete="current-password" required>
+  <label class="toggle"><input id="remember" type="checkbox"> Remember on this device</label>
+  <button class="btn primary">Unlock</button>
+  <p id="lockmsg" class="err"></p>
+</div></form>
+
+<div id="app" class="wrap" hidden>
+  <header>
+    <div><h1>Compass</h1><div id="meta"></div></div>
+    <div class="right">
+      <span id="syncmsg"></span>
+      <button id="sync" class="btn primary" disabled>Synced</button>
+      <button id="menuBtn" class="btn" aria-label="Settings">⚙</button>
+      <div id="menu" class="menu" hidden>
+        <button id="tokenBtn">GitHub token…</button>
+        <button id="lockBtn">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <input id="q" class="field" type="search" placeholder="Search role, company or location">
+    <div class="seg" id="minSeg"><button data-v="55" class="on">55+</button><button data-v="70">70+</button><button data-v="85">85+</button></div>
+    <select id="src" class="field"><option value="">All sources</option></select>
+    <label class="toggle"><input id="hideApplied" type="checkbox"> Hide applied</label>
   </div>
-  <table><thead><tr><th>Score</th><th>Company</th><th>Role</th><th>Location</th><th class="nw">Source</th><th class="nw">Found</th>
-    <th class="nw">Applied</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-  <p><small>Applied and Remove are saved in this browser at once. Sync sends them (encrypted) to the repository; the next scan
-  marks those jobs and stops alerting about them.</small></p>
-</main>
+
+  <div class="list" id="list"></div>
+  <footer>Tick <b>Applied</b> or press <b>✕</b> to remove a job. Changes save in this browser at once; <b>Sync</b> sends them to Compass, and the next scan stops alerting you about them.</footer>
+</div>
+
+<dialog id="tokenDlg"><form method="dialog">
+  <h2>Connect Sync to GitHub</h2>
+  <ol>
+    <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → new fine-grained token</a>.</li>
+    <li>Repository access: <b>Only select repositories</b> → <code>__REPO__</code>.</li>
+    <li>Permissions → Repository → <b>Contents: Read and write</b>. Generate and copy it.</li>
+  </ol>
+  <input id="tokenIn" class="field" style="width:100%" placeholder="github_pat_…" autocomplete="off">
+  <p style="color:var(--muted);font-size:12px">Stored only in this browser. Leave empty and save to remove it.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save">Save</button></div>
+</form></dialog>
+
 <script>
 const REPO="__REPO__", BRANCH="feedback", FILE="feedback.enc.json";
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},
   del(k){try{localStorage.removeItem(k)}catch{}}};
-let D=null, PW=null, marks=store.get("compass_marks",{}), dirty=store.get("compass_dirty",false);
+let D=null, PW=null, minScore=55, marks=store.get("compass_marks",{}), pending=store.get("compass_pending",0);
+if(!pending && store.get("compass_dirty",false)){pending=Math.max(1,Object.keys(marks).length);store.set("compass_pending",pending);store.del("compass_dirty")}  // changes made on the previous page
 
 async function key(pw,salt,iter){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
   return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
@@ -63,51 +134,62 @@ async function unlock(pw){
   for(const j of D.jobs){ if(j.status==="applied" && !marks[j.key]) marks[j.key]={applied:true} }
   const srcs=[...new Set(D.jobs.flatMap(j=>j.source.split(", ")))].sort();
   $("src").innerHTML='<option value="">All sources</option>'+srcs.map(s=>`<option>${esc(s)}</option>`).join("");
-  $("lock").hidden=true; $("app").hidden=false; draw(); syncState();
+  $("lock").hidden=true; $("app").hidden=false; draw(); syncUI();
 }
+function cls(s){return s>=85?"excellent":s>=70?"strong":"moderate"}
 function draw(){
-  const q=$("q").value.toLowerCase(), m=+$("min").value, s=$("src").value, e=$("el").value, sa=$("showApplied").checked;
-  const rows=D.jobs.filter(j=>!(marks[j.key]||{}).removed && j.score>=m && (!s||j.source.split(", ").includes(s)) && (!e||j.eligibility===e)
-    && (sa||!(marks[j.key]||{}).applied) && (j.company+" "+j.title+" "+j.location).toLowerCase().includes(q));
-  $("rows").innerHTML=rows.map(j=>{const mk=marks[j.key]||{};return `<tr class="${mk.applied?"applied":""}" data-k="${esc(j.key)}">
-    <td class="s ${esc(j.category)}">${Math.round(j.score)}</td><td>${esc(j.company)}</td>
-    <td><a href="${esc(j.apply_url)}" rel="noopener noreferrer" target="_blank">${esc(j.title)}</a>${j.eligibility==="uncertain"?" <small>(uncertain)</small>":""}
-      ${j.why?`<br><small>${esc(j.why)}</small>`:""}</td>
-    <td class="loc">${esc(j.location)} <small>${esc(j.work_mode)}</small>${j.relocation?" <small><b>relocation offered</b></small>":""}</td>
-    <td class="nw"><small>${esc(j.source)}</small></td><td class="nw">${esc(j.found)}</td>
-    <td class="act nw"><input type="checkbox" data-act="applied" ${mk.applied?"checked":""} aria-label="Applied"></td>
-    <td class="act nw"><button class="x" data-act="remove" title="Not relevant: hide it and stop alerts">Remove</button></td></tr>`}).join("");
-  const hidden=D.jobs.filter(j=>(marks[j.key]||{}).removed).length;
-  $("meta").textContent=`${D.jobs.length} jobs scoring 55+ from every source, generated ${D.generated_at} (updates when a scan runs). Showing ${rows.length}`+
-    (hidden?`, ${hidden} removed`:"")+".";
+  const q=$("q").value.toLowerCase(), s=$("src").value, hide=$("hideApplied").checked;
+  const rows=D.jobs.filter(j=>{const m=marks[j.key]||{};return !m.removed && j.score>=minScore && (!s||j.source.split(", ").includes(s))
+    && !(hide&&m.applied) && (j.company+" "+j.title+" "+j.location).toLowerCase().includes(q)});
+  const head='<div class="row head"><div>Score</div><div>Role</div><div>Source</div><div>Found</div><div style="text-align:right">Actions</div></div>';
+  $("list").innerHTML=head+(rows.length?rows.map(j=>{const m=marks[j.key]||{};return `<div class="row${m.applied?" applied":""}" data-k="${esc(j.key)}">
+    <div><span class="score ${cls(j.score)}">${Math.round(j.score)}</span></div>
+    <div class="role"><a href="${esc(j.apply_url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
+      ${j.relocation?'<span class="tag reloc">relocation</span>':""}${j.eligibility==="uncertain"?'<span class="tag" title="Experience or location not fully confirmed">check</span>':""}
+      <div class="sub">${esc(j.company)} · ${esc(j.location)}${j.work_mode&&j.work_mode!=="unknown"?" · "+esc(j.work_mode):""}</div>
+      ${j.why?`<div class="why" title="${esc(j.why)}">${esc(j.why)}</div>`:""}</div>
+    <div class="src">${esc(j.source)}</div><div class="date">${esc(j.found)}</div>
+    <div class="acts"><label class="applied-toggle"><input type="checkbox" data-act="applied" ${m.applied?"checked":""}> Applied</label>
+      <button class="x" data-act="remove" title="Not relevant: remove and stop alerts" aria-label="Remove">✕</button></div></div>`}).join("")
+    :'<div class="empty">No jobs match these filters.</div>');
+  const removed=D.jobs.filter(j=>(marks[j.key]||{}).removed).length, applied=D.jobs.filter(j=>(marks[j.key]||{}).applied).length;
+  $("meta").textContent=`${rows.length} shown · ${D.jobs.length} jobs · ${applied} applied · ${removed} removed · updated ${D.generated_at}`;
 }
-function mark(k,patch){marks[k]={...(marks[k]||{}),...patch,at:new Date().toISOString()};store.set("compass_marks",marks);dirty=true;store.set("compass_dirty",true);syncState();draw()}
-function syncState(){$("syncmsg").textContent=dirty?" unsynced changes":"";$("syncmsg").className=dirty?"pending":""}
-$("rows").addEventListener("click",ev=>{const t=ev.target, k=t.closest("tr")?.dataset.k; if(!k) return;
+function mark(k,patch){marks[k]={...(marks[k]||{}),...patch,at:new Date().toISOString()};store.set("compass_marks",marks);
+  pending++;store.set("compass_pending",pending);syncUI();draw()}
+function syncUI(){const b=$("sync");b.disabled=!pending;b.textContent=pending?`Sync ${pending}`:"Synced"}
+$("list").addEventListener("click",ev=>{const t=ev.target, k=t.closest(".row")?.dataset.k; if(!k) return;
   if(t.dataset.act==="applied") mark(k,{applied:t.checked});
   if(t.dataset.act==="remove") mark(k,{removed:true})});
 
-async function gh(path,opts={}){const tok=store.get("compass_token",""); if(!tok) throw new Error("Set a GitHub token first (GitHub token button).");
+async function gh(path,opts={}){const tok=store.get("compass_token","");
+  if(!tok){openToken();throw new Error("Connect GitHub first")}
   const r=await fetch(`https://api.github.com/repos/${REPO}/${path}`,{...opts,headers:{Authorization:`Bearer ${tok}`,Accept:"application/vnd.github+json",...(opts.headers||{})}});
-  if(r.status===404) return null; if(!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0,120)}`); return r.json()}
+  if(r.status===404) return null; if(r.status===401||r.status===403) throw new Error("GitHub refused the token");
+  if(!r.ok) throw new Error(`GitHub error ${r.status}`); return r.json()}
 async function sync(){
-  $("syncmsg").textContent=" syncing…";$("syncmsg").className="pending";
+  const msg=$("syncmsg"); msg.className=""; msg.textContent="Syncing…"; $("sync").disabled=true;
   try{
     let cur=await gh(`contents/${FILE}?ref=${BRANCH}`);
-    if(cur===null){const branch=await gh(`git/ref/heads/${BRANCH}`);
-      if(branch===null){const main=await gh("git/ref/heads/main");
-        await gh("git/refs",{method:"POST",body:JSON.stringify({ref:`refs/heads/${BRANCH}`,sha:main.object.sha})})}}
-    const blob=await encrypt({updated:new Date().toISOString(),items:marks},PW);
-    const content=btoa(unescape(encodeURIComponent(JSON.stringify(blob))));
+    if(cur===null && (await gh(`git/ref/heads/${BRANCH}`))===null){const main=await gh("git/ref/heads/main");
+      await gh("git/refs",{method:"POST",body:JSON.stringify({ref:`refs/heads/${BRANCH}`,sha:main.object.sha})})}
+    const content=btoa(unescape(encodeURIComponent(JSON.stringify(await encrypt({updated:new Date().toISOString(),items:marks},PW)))));
     await gh(`contents/${FILE}`,{method:"PUT",body:JSON.stringify({message:"Update jobs-page feedback",content,branch:BRANCH,...(cur?{sha:cur.sha}:{})})});
-    dirty=false;store.set("compass_dirty",false);$("syncmsg").textContent=" synced";$("syncmsg").className="ok";
-  }catch(err){$("syncmsg").textContent=" "+err.message;$("syncmsg").className="err"}
+    pending=0;store.set("compass_pending",0);msg.className="ok";msg.textContent="Saved · applies at the next scan";
+  }catch(err){msg.className="err";msg.textContent=err.message}
+  syncUI();
 }
+function openToken(){$("tokenIn").value=store.get("compass_token","");$("tokenDlg").showModal()}
+$("tokenDlg").addEventListener("close",()=>{if($("tokenDlg").returnValue!=="save")return;const t=$("tokenIn").value.trim();
+  t?store.set("compass_token",t):store.del("compass_token")});
 $("sync").onclick=sync;
-$("tokenBtn").onclick=()=>{const t=prompt("GitHub fine-grained token with Contents: read and write on this repository only. Stored in this browser.",store.get("compass_token",""));
-  if(t!==null){t.trim()?store.set("compass_token",t.trim()):store.del("compass_token")}};
+$("menuBtn").onclick=()=>{$("menu").hidden=!$("menu").hidden};
+document.addEventListener("click",e=>{if(!e.target.closest(".right"))$("menu").hidden=true});
+$("tokenBtn").onclick=()=>{$("menu").hidden=true;openToken()};
 $("lockBtn").onclick=()=>{store.del("compass_pw");location.reload()};
-["q","min","src","el","showApplied"].forEach(i=>$(i).addEventListener("input",draw));
+$("minSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;minScore=+b.dataset.v;
+  [...$("minSeg").children].forEach(x=>x.classList.toggle("on",x===b));draw()};
+["q","src","hideApplied"].forEach(i=>$(i).addEventListener("input",draw));
 $("lock").onsubmit=async ev=>{ev.preventDefault();const pw=$("pw").value;
   try{await unlock(pw); if($("remember").checked) store.set("compass_pw",pw)}catch{$("lockmsg").textContent="Wrong password, or the list is not published yet."}};
 (async()=>{const saved=store.get("compass_pw",null); if(saved){try{await unlock(saved);return}catch{store.del("compass_pw")}} $("lock").hidden=false})();
