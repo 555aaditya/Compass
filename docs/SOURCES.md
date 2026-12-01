@@ -30,11 +30,10 @@ The parser was built against sample layouts, not your real emails: if a site's a
 |---|---|---|---|
 | Adzuna | developer.adzuna.com (free) | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | India search, up to 20 requests per scan |
 | Jooble | jooble.org/api/about (free, by request) | `JOOBLE_API_KEY` | up to 10 requests per scan |
-| Careerjet | careerjet.co.in partners API (free affiliate id) | `CAREERJET_AFFID` | up to 10 requests per scan |
 | Google for Jobs (JSearch) | rapidapi.com, subscribe to JSearch | `JSEARCH_API_KEY` | Full descriptions from LinkedIn, Naukri, Workday and company sites. Small free tier, then paid: 3 requests per scan by default. JSearch gets its data from Google search results, so its terms are its own responsibility |
 
 The keywords searched are `search_queries` in `config/preferences.yml` (also editable in Settings).
-Request budgets per scan: `ADZUNA_MAX_REQUESTS`, `JOOBLE_MAX_REQUESTS`, `CAREERJET_MAX_REQUESTS`, `JSEARCH_MAX_REQUESTS`.
+Request budgets per scan: `ADZUNA_MAX_REQUESTS`, `JOOBLE_MAX_REQUESTS`, `JSEARCH_MAX_REQUESTS`.
 
 These feeds' terms ask you to link back and not republish, so their jobs (and alert-email jobs) appear in Telegram and
 the dashboard but are kept off the public Pages snapshot. A job found by several sources is stored once: employer names

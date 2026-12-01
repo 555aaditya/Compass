@@ -35,7 +35,7 @@ class Preferences:
         "machine learning engineer", "research engineer", "member of technical staff", "software developer",
         "application developer", "associate software", "data developer", "etl developer", "graduate engineer trainee", "site reliability", "devops engineer",
     ])
-    # keyword searches for the job-search APIs (Adzuna, Jooble, Careerjet, JSearch); location is always India
+    # keyword searches for the job-search APIs (Adzuna, Jooble, JSearch); location is always India
     search_queries: list = field(default_factory=lambda: [
         "software engineer", "software developer", "backend developer", "full stack developer", "data engineer",
         "python developer", "java developer", "sde", "graduate engineer trainee", "machine learning engineer",
