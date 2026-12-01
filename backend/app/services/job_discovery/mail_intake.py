@@ -21,12 +21,14 @@ from app.services.job_discovery.base import RawJob, SourceError
 
 log = logging.getLogger(__name__)
 ALERT_MARK = "Source: job alert email"
+# bumped when the parser improves, so emails read by an older parser are read again (jobs keep stable ids: no duplicates)
+SEEN_KEY = "jobmail_seen:v2"
 
 # (site, pattern, canonical URL builder). The first group is the stable id.
 JOB_LINKS = [
     ("linkedin", re.compile(r"linkedin\.com/(?:comm/)?jobs/view/(?:[^/?\s\"']*?-)?(\d{6,})", re.I),
      lambda m: f"https://www.linkedin.com/jobs/view/{m.group(1)}"),
-    ("naukri", re.compile(r"naukri\.com/(job-listings-[^?\s\"'#]+)", re.I), lambda m: f"https://www.naukri.com/{m.group(1)}"),
+    ("naukri", re.compile(r"naukri\.com/(?:jd/)?(job-listings-[^?\s\"'#]+)", re.I), lambda m: f"https://www.naukri.com/{m.group(1)}"),
     ("indeed", re.compile(r"indeed\.(?:com|co\.in)/[^\s\"']*?[?&]jk=([0-9a-f]{10,})", re.I),
      lambda m: f"https://in.indeed.com/viewjob?jk={m.group(1)}"),
     ("workday", re.compile(r"([a-z0-9-]+\.wd\d+\.myworkdayjobs\.com/[^?\s\"'#]*?/job/[^?\s\"'#]+)", re.I), lambda m: f"https://{m.group(1)}"),
@@ -101,9 +103,14 @@ def parse_alert_html(html: str) -> list[AlertJob]:
                 break
             block = block.parent
         lines = [l for l in _lines(block) if not NOISE.match(l) and len(l) < 160]
-        anchor_texts = [a.get_text(" ", strip=True) for a, _ in group]
-        title = next((t for t in anchor_texts if 3 <= len(t) <= 140 and not NOISE.match(t)), lines[0] if lines else "")
-        rest = [l for l in lines if l != title]
+        card = next((c for c in (_lines(a) for a, _ in group) if len(c) >= 2), None)
+        if card:   # the link wraps the whole card (Naukri recommendations): title, company, rating, duration...
+            card = [l for l in card if not NOISE.match(l) and not re.fullmatch(r"[\d.,()]+(?:\s*reviews?)?", l, re.I)]
+            title, rest = card[0], card[1:] + [l for l in lines if l not in card]
+        else:
+            anchor_texts = [a.get_text(" ", strip=True) for a, _ in group]
+            title = next((t for t in anchor_texts if 3 <= len(t) <= 140 and not NOISE.match(t)), lines[0] if lines else "")
+            rest = [l for l in lines if l != title]
         company, location = "", ""
         for l in rest[:4]:
             parts = [p for p in SEP.split(l) if p]
@@ -120,6 +127,28 @@ def parse_alert_html(html: str) -> list[AlertJob]:
     return out
 
 
+NAUKRI_INVITE = re.compile(r"^\W*Job\s*\|\s*(?P<title>.+?)(?:\s+in\s+(?P<loc>[^|]+?))?\s*$", re.I)
+
+
+def parse_naukri_invite(subject: str, sender: str, html: str) -> list[AlertJob]:
+    """A recruiter's "Job | <title> in <place>" email. It links only an auto-login apply URL, which is never stored:
+    the job points at your Naukri recruiter inbox instead."""
+    m = NAUKRI_INVITE.match(subject or "")
+    if not m:
+        return []
+    lines = _lines(BeautifulSoup(html, "html.parser"))
+    company = re.sub(r"\s+via\s+.*$|<.*$", "", sender or "").strip().strip('"')
+    try:
+        i = next(k for k, l in enumerate(lines) if "invited to apply" in l.lower())
+        company = lines[i + 1] if company.lower() in ("", "undisclosed recruiter") and i + 1 < len(lines) else company
+    except StopIteration:
+        pass
+    title, location = m.group("title").strip(), (m.group("loc") or "").strip()
+    stable = hashlib.sha1(f"{title}|{company}|{location}".lower().encode()).hexdigest()[:16]
+    return [AlertJob("naukri", f"invite-{stable}", f"https://www.naukri.com/mnjuser/inbox#invite-{stable}", title, company[:200],
+                     location[:200], "\n".join(lines)[:6000])]
+
+
 def message_jobs(raw: bytes) -> tuple[str, datetime | None, list[AlertJob]]:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     mid = str(msg.get("Message-ID") or msg.get("Date") or "")
@@ -129,6 +158,11 @@ def message_jobs(raw: bytes) -> tuple[str, datetime | None, list[AlertJob]]:
         when = None
     body = msg.get_body(preferencelist=("html", "plain"))
     content = body.get_content() if body else ""
+    sender = str(msg.get("From") or "")
+    if "naukri.com" in sender.lower():
+        invite = parse_naukri_invite(str(msg.get("Subject") or ""), sender, content)
+        if invite:
+            return mid, when, invite
     if body is not None and body.get_content_type() == "text/plain":
         return mid, when, parse_alert_text(content)
     return mid, when, parse_alert_html(content)
@@ -168,15 +202,15 @@ class JobMailAdapter:
     def load_state(self, db, settings, prefs) -> None:
         from app.models import UserSetting
         self.cfg = {k: getattr(settings, f"jobmail_{k}") for k in ("imap_host", "imap_port", "user", "password", "folder", "days")}
-        row = db.get(UserSetting, "jobmail_seen")
+        row = db.get(UserSetting, SEEN_KEY)
         self.seen = set(row.value.get("ids", [])) if row else set()
 
     def save_state(self, db) -> None:
         from app.models import UserSetting
         ids = sorted(self.seen | self.new_seen)[-5000:]
-        row = db.get(UserSetting, "jobmail_seen")
+        row = db.get(UserSetting, SEEN_KEY)
         if row is None:
-            db.add(UserSetting(key="jobmail_seen", value={"ids": ids}))
+            db.add(UserSetting(key=SEEN_KEY, value={"ids": ids}))
         else:
             row.value = {"ids": ids}
 
@@ -200,7 +234,8 @@ class JobMailAdapter:
                     mid, when, jobs = message_jobs(parts[0][1])
                     if mid in self.seen:
                         continue
-                    self.new_seen.add(mid)
+                    if jobs:   # an email that yields nothing is tried again, so a parser fix also reaches older emails
+                        self.new_seen.add(mid)
                     for j in jobs:
                         out.setdefault(j.url, RawJob(
                             source=self.name, external_id=f"{j.site}:{j.job_id}", title=j.title, company=j.company,
