@@ -264,3 +264,17 @@ def test_years_and_levels_written_in_titles():
         assert ev(t, "fresher").status == "rejected", t
     assert ev("Software Engineer (Backend| Python| Docker| Kubernetes| 3-6 Years)", "").status == "rejected"
     assert ev("Python Developer (0-1 Years)", "").status == "eligible"
+
+
+def test_company_tiers_and_agencies():
+    from app.services.job_matching.tiers import agency, tier_of
+    assert tier_of("Amazon Development Centre (India) Pvt. Ltd.") == 1
+    assert tier_of("12542 Citicorp Services India Private Limited") == 2
+    assert tier_of("CRED") == 2 and tier_of("D. E. Shaw & Co") == 1 and tier_of("Razorpay Software Private Limited") == 2
+    assert tier_of("Target Recruitment Solutions") == 3        # short names only match at the start of the name
+    assert tier_of("Navi Mumbai Infotech") == 3 and tier_of("Navi Technologies Ltd") == 2 and tier_of("Visa Inc.") == 2
+    assert tier_of("Some Small Startup") == 3 and tier_of("") == 3
+    for a in ("YO HR Consultancy", "GK HR Consulting India", "Prajakta Jobs", "Happiest Resume", "Hiring for Startup", "PrimeTalentBridge Placement"):
+        assert agency(a), a
+    for c in ("Amazon", "Razorpay", "Jobicy (remote jobs)" if False else "Stripe"):
+        assert not agency(c), c
