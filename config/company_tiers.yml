@@ -1,0 +1,201 @@
+# Which employers you want to see. Jobs from companies not listed here are kept in the database but hidden from the
+# jobs page and from Telegram, unless you raise `min_company_tier` in config/preferences.yml to 3.
+# One line per company. Use "|" for other names the same employer appears under (feeds use legal names).
+# A leading "=" marks an everyday word ("=Target"): then only that exact company name matches, plus legal suffixes
+# such as Pvt Ltd or Technologies, so "Target Recruitment Solutions" is not taken for Target.
+# Tier-2 lists are from Quant-Journal V2.0/01-Job-Switch/Job Switch Plan.md; Tier-1 is the plan's long-term goal
+# (quant / low-latency and Tier-1 product companies). Edit freely.
+
+tier1:
+  # big tech
+  - Google|Alphabet|YouTube|DeepMind
+  - Microsoft|LinkedIn|GitHub
+  - Amazon|AWS|Amazon Web Services|Amazon Development Centre
+  - =Apple
+  - =Meta|Facebook|Instagram|WhatsApp
+  - Netflix
+  - NVIDIA
+  - Adobe
+  - Salesforce|Slack|Tableau|MuleSoft
+  - =Oracle
+  - Intuit
+  - ServiceNow
+  - Workday
+  # quant, HFT and trading
+  - Jane Street
+  - Tower Research|Tower Research Capital
+  - D. E. Shaw|DE Shaw|D.E. Shaw
+  - Optiver
+  - Citadel|Citadel Securities
+  - Graviton|Graviton Research Capital
+  - Quadeye
+  - Squarepoint|Squarepoint Capital
+  - AlphaGrep
+  - Hudson River Trading|HRT
+  - Jump Trading
+  - IMC|IMC Trading
+  - Millennium|Millennium Management
+  - Two Sigma
+  - WorldQuant
+  - Goldman Sachs
+  - NK Securities
+  - Qube Research|QRT
+  # top global product and AI companies
+  - Stripe
+  - Databricks
+  - Snowflake
+  - =Uber
+  - Airbnb
+  - OpenAI
+  - Anthropic
+  - Cloudflare
+  - Datadog
+  - MongoDB
+  - Confluent
+  - Rubrik
+  - Coinbase
+  - Atlassian
+  - Figma
+  - =Notion
+  - Pinterest
+  - Reddit
+  - Rippling
+
+tier2:
+  # Tier-2 (primary), from the Job Switch Plan
+  - Razorpay
+  - PhonePe
+  - CRED|Dreamplug
+  - Groww|Nextbillion
+  - Zerodha
+  - Meesho|Fashnear
+  - Swiggy|Bundl
+  - Zepto|Kiranakart
+  - Postman
+  - BrowserStack
+  # Tier-2 adjacent, from the Job Switch Plan
+  - Flipkart|Myntra|Cleartrip
+  - Freshworks
+  - Sprinklr
+  - Juspay
+  - Dream11|Dream Sports
+  - ShareChat|Mohalla Tech|Moj
+  - =Navi|Navi Technologies
+  - =Slice|Garagepreneurs
+  - =Jar|Central Square
+  - INDmoney|Finzoom
+  # other established product companies and engineering centres in India
+  - Zomato|Eternal|Blinkit
+  - Paytm|One97
+  - InMobi|Glance
+  - Druva
+  - Zoho
+  - Chargebee
+  - Hasura
+  - =Zeta|Directi
+  - Mindtickle
+  - CleverTap
+  - MoEngage
+  - Upstox
+  - Smallcase
+  - Cashfree
+  - Hevo Data|Hevo
+  - =Atlan
+  - Sarvam|Sarvam AI
+  - =Ola|Ola Krutrim|Krutrim|ANI Technologies
+  - Rapido|Roppen
+  - Urban Company
+  - Lenskart
+  - Nykaa|FSN E-Commerce
+  - PhysicsWallah
+  - Dunzo
+  - Innovaccer
+  - Darwinbox
+  - Whatfix
+  - ThoughtSpot
+  - =Clari
+  - Gupshup
+  - Observe.AI|ObserveAI
+  - Uniphore
+  - GitLab
+  - =Elastic
+  - Okta
+  - Twilio
+  - Zscaler
+  - Nutanix
+  - Pure Storage
+  - NetApp
+  - Cisco
+  - Arista|Arista Networks
+  - Juniper|Juniper Networks
+  - Qualcomm
+  - Broadcom|VMware
+  - SAP|SAP Labs
+  - Walmart|Walmart Global Tech|Flipkart Walmart
+  - =Target|Target Corporation
+  - PayPal
+  - =Visa
+  - Mastercard
+  - American Express|Amex
+  - JPMorgan|JPMorgan Chase|J.P. Morgan|JPMC
+  - Morgan Stanley
+  - Barclays
+  - Citi|Citigroup|Citibank|Citicorp
+  - Wells Fargo
+  - Deutsche Bank
+  - BlackRock
+  - Capital One
+  - Microchip
+  - Texas Instruments
+  - =Intel
+  - AMD
+  - Autodesk
+  - Red Hat
+  - =Canonical
+  - ClickHouse
+  - Supabase
+  - =Sentry
+  - Anyscale
+  - Cerebras
+  - Vercel
+  - =Linear
+  - =Plaid
+  - =Ramp
+  - =Brex
+  - Robinhood
+  - Samsara
+  - Scale AI
+  - Fivetran
+  - Neo4j
+  - Cockroach Labs
+  - PlanetScale
+  - =Temporal
+  - Grafana Labs
+  - =Harness
+  - JFrog
+  - =Kong
+  - StarTree
+  - Starburst
+  - Tekion
+  - Agoda
+  - Booking.com
+  - Expedia
+  - =Grab
+  - Thoughtworks
+  - IDFC FIRST Bank
+  - Franklin Templeton
+
+# Recruiters, staffing agencies and job-ad resellers: rejected outright (they often post fake or duplicate ads).
+agency_patterns:
+  - \bconsultan(?:cy|ts?)\b
+  - \bplacement
+  - \bstaffing\b
+  - \bmanpower\b
+  - \brecruit(?:ment|ers?|ing)\b
+  - \btalent (?:bridge|acquisition|solutions)\b
+  - \bhr (?:consult|services|solutions)
+  - \bhiring for\b
+  - \bresume\b
+  - \bjobs?\b(?! ?tech)
+  - \bcareers? (?:point|hub|solutions)\b
+  - \bhuman resources\b
