@@ -39,3 +39,18 @@ Request budgets per scan: `ADZUNA_MAX_REQUESTS`, `JOOBLE_MAX_REQUESTS`, `CAREERJ
 These feeds' terms ask you to link back and not republish, so their jobs (and alert-email jobs) appear in Telegram and
 the dashboard but are kept off the public Pages snapshot. A job found by several sources is stored once: employer names
 are matched across sources ("Amazon Development Centre (India) Pvt Ltd" = "Amazon").
+
+## The full jobs page
+
+When the `PAGE_PASSWORD` repository secret is set, the scan publishes **every** job scoring 55+ that passes your rules,
+from every source and with no per-company cap, encrypted with that password (PBKDF2-SHA256, AES-256-GCM). Open the
+page, enter the password once (optionally "remember on this device").
+
+- **Applied** checkbox and **Remove** button: saved in your browser at once.
+- **Sync**: sends your marks, encrypted with the same password, to the repository's `feedback` branch. The next scan
+  marks those jobs applied or not interested, so they stop being alerted, and removed jobs disappear from the page.
+  Sync needs a GitHub fine-grained token (button "GitHub token"): repository access *only this repository*,
+  permission *Contents: read and write*. It is stored in this browser only. Other pages on the same
+  `<you>.github.io` address share that browser storage, so use a token limited to this repository.
+
+Without `PAGE_PASSWORD` the page falls back to the open list of company-board jobs.
