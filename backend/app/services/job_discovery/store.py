@@ -86,6 +86,8 @@ def upsert_job(db: Session, company: Company, raw: RawJob, now: datetime | None 
                   apply_url=raw.url, first_seen_at=now)
         db.add(job)
     job.location, job.description = raw.location, raw.description_text or job.description
+    if raw.url and raw.url != job.apply_url and raw.source == (job.sources[0].source if job.sources else raw.source):
+        job.apply_url = raw.url   # a source can change or fix its link (signed alert links, moved postings)
     job.external_id = raw.external_id or job.external_id
     job.posted_at = raw.posted_at or job.posted_at
     job.last_seen_at, job.active = now, True
