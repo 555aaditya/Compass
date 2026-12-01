@@ -131,3 +131,22 @@ def canonical_company(db: Session, name: str) -> Company:
     db.add(c)
     db.flush()
     return c
+
+
+def retire_sources(db: Session) -> dict:
+    """Sources that were switched off (watchlist.RETIRED_SOURCES): disable their company rows and retire jobs that only
+    they found, so a removed source stops showing up on the page and in alerts at the next scan."""
+    from app.services.job_discovery.watchlist import RETIRED_SOURCES
+    out = {"companies": 0, "jobs": 0}
+    for c in db.scalars(select(Company).where(Company.ats.in_(RETIRED_SOURCES), Company.enabled.is_(True))):
+        c.enabled, c.last_error = False, "source removed"
+        out["companies"] += 1
+    for job in db.scalars(select(Job).where(Job.active.is_(True))):
+        srcs = {x.source for x in job.sources}
+        if srcs and srcs <= RETIRED_SOURCES:
+            job.active = False
+            if job.status == "discovered":
+                job.status = "expired"
+            out["jobs"] += 1
+    db.commit()
+    return out
