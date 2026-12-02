@@ -422,7 +422,9 @@ def test_removed_source_is_disabled_and_its_jobs_retired(db, wiki):
     db.add_all([c, emp]); db.flush()
     only = Job(dedup_key="a", company_id=emp.id, title="Backend Engineer", title_norm="x", apply_url="https://a", eligibility="eligible", score=80)
     both = Job(dedup_key="b", company_id=emp.id, title="Data Engineer", title_norm="y", apply_url="https://b", eligibility="eligible", score=80)
-    db.add_all([only, both]); db.flush()
+    google = Job(dedup_key="g", company_id=emp.id, title="SDE", title_norm="g", apply_url="https://g", eligibility="eligible", score=80)
+    db.add_all([only, both, google]); db.flush()
+    db.add(JobSource(job_id=google.id, source="jobmail", external_id="google:1", url="https://g"))
     db.add_all([JobSource(job_id=only.id, source="careerjet", external_id="1", url="https://a"),
                 JobSource(job_id=both.id, source="careerjet", external_id="2", url="https://b"),
                 JobSource(job_id=both.id, source="adzuna", external_id="9", url="https://b")]); db.commit()
@@ -430,3 +432,5 @@ def test_removed_source_is_disabled_and_its_jobs_retired(db, wiki):
     assert db.get(Company, c.id).enabled is False
     assert db.get(Job, only.id).active is False and db.get(Job, only.id).status == "expired"   # only Careerjet found it
     assert db.get(Job, both.id).active is True                                                  # Adzuna found it too
+    assert [x.source for x in db.get(Job, both.id).sources] == ["adzuna"]                      # no longer credited
+    assert db.get(Job, google.id).active is False                                              # Google alerts are off

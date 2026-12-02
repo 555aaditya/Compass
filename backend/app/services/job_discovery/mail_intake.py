@@ -40,12 +40,7 @@ JOB_LINKS = [
     ("greenhouse", re.compile(r"((?:job-)?boards\.greenhouse\.io/[^/\s\"']+/jobs/\d+)", re.I), lambda m: f"https://{m.group(1)}"),
     ("lever", re.compile(r"(jobs\.lever\.co/[^/\s\"']+/[0-9a-f-]{36})", re.I), lambda m: f"https://{m.group(1)}"),
     ("ashby", re.compile(r"(jobs\.ashbyhq\.com/[^/\s\"']+/[0-9a-f-]{36})", re.I), lambda m: f"https://{m.group(1)}"),
-    # Google job alerts link every card through an opaque redirect; the card itself holds title, company, location
-    # the whole link is kept: Google signs it (&s=...) and rejects a shortened one with HTTP 400
-    ("google", re.compile(r"(notifications\.googleapis\.com/email/redirect\?t=[\w-]+)(?:[&;]|&amp;)?[^\s\"'<>]*", re.I),
-     lambda m: "https://" + m.group(0).replace("&amp;", "&")),
 ]
-GOOGLE_HEADER = re.compile(r"\bjobs (?:at|in|near)\b|\bOR\b")
 SEP = re.compile(r"\s*[·•|]\s*|\s+-\s+")
 NOISE = re.compile(r"^(apply|view job|view|see (?:all )?jobs?|explore jobs|manage alerts|easy apply|new|promoted|actively recruiting|\d+ applicants?|"
                    r"be an early applicant|save|unsubscribe|manage alerts?|.*connections? work here.*|"
@@ -89,14 +84,6 @@ def parse_alert_html(html: str) -> list[AlertJob]:
     out = []
     for url, group in by_job.items():
         site, job_id, _ = group[0][1]
-        if site == "google":
-            card = _lines(group[0][0])
-            if len(card) < 3 or NOISE.match(card[0]) or GOOGLE_HEADER.search(card[0]) or card[0].lower() in ("explore jobs", "manage alerts", "unsubscribe"):
-                continue   # the alert's own header link, "Explore jobs", "Manage alerts", "Unsubscribe"
-            title, company, location = card[0], card[1], card[2]
-            stable = hashlib.sha1(f"{title}|{company}|{location}".lower().encode()).hexdigest()[:16]
-            out.append(AlertJob("google", stable, url, title, company[:200], location[:200], "\n".join(card)[:1500]))
-            continue
         # the block: climb while the ancestor still links to this job only
         block = group[0][0]
         while block.parent is not None and block.parent.name not in ("body", "[document]"):

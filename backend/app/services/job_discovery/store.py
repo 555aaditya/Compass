@@ -134,19 +134,32 @@ def canonical_company(db: Session, name: str) -> Company:
 
 
 def retire_sources(db: Session) -> dict:
-    """Sources that were switched off (watchlist.RETIRED_SOURCES): disable their company rows and retire jobs that only
-    they found, so a removed source stops showing up on the page and in alerts at the next scan."""
-    from app.services.job_discovery.watchlist import RETIRED_SOURCES
+    """Sources that were switched off (watchlist.RETIRED_SOURCES, RETIRED_ALERT_SITES): disable their company rows,
+    retire jobs only they found and drop them from jobs found elsewhere too, so a removed source disappears from the
+    page, the report and alerts at the next scan."""
+    from app.services.job_discovery.watchlist import RETIRED_ALERT_SITES, RETIRED_SOURCES
     out = {"companies": 0, "jobs": 0}
     for c in db.scalars(select(Company).where(Company.ats.in_(RETIRED_SOURCES), Company.enabled.is_(True))):
         c.enabled, c.last_error = False, "source removed"
         out["companies"] += 1
+
+    def retired(x) -> bool:
+        return x.source in RETIRED_SOURCES or (x.source == "jobmail" and x.external_id.split(":")[0] in RETIRED_ALERT_SITES)
+
     for job in db.scalars(select(Job).where(Job.active.is_(True))):
-        srcs = {x.source for x in job.sources}
-        if srcs and srcs <= RETIRED_SOURCES:
+        gone = [x for x in job.sources if retired(x)]
+        if not gone:
+            continue
+        kept = [x for x in job.sources if not retired(x)]
+        if not kept:
             job.active = False
             if job.status == "discovered":
                 job.status = "expired"
             out["jobs"] += 1
+            continue
+        if job.apply_url in {x.url for x in gone}:
+            job.apply_url = kept[0].url
+        for x in gone:
+            job.sources.remove(x)
     db.commit()
     return out
