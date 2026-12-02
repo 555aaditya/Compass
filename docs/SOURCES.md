@@ -19,7 +19,7 @@ repository secret (Settings > Secrets and variables > Actions) for the scheduled
 
 Compass opens the mailbox **read-only** (nothing is deleted or marked) and reads each email once. It recognises job
 links from LinkedIn, Naukri, Indeed, Workday, Wellfound, Instahyre, Glassdoor, Cutshort, Greenhouse, Lever and Ashby,
-and reads title, company and location from the text around each link. Alert emails rarely include the full
+and reads title, company and location from the text around each link. Google job alert emails are not read. Alert emails rarely include the full
 description, so these jobs are scored on title, company and location, and a job whose title matches your target roles
 is sent to Telegram even below the score threshold: your saved search already did the filtering.
 The parser was built against sample layouts, not your real emails: if a site's alerts are missed, forward one to me.

@@ -188,26 +188,6 @@ def test_alert_jobs_flow_through_scan_and_notify(db, wiki, monkeypatch):
     assert db.scalar(select(Job).where(Job.title == "Software Engineer I")).active
 
 
-GOOGLE_ALERT = """<table><tr><td><a href="https://notifications.googleapis.com/email/redirect?t=HEADER1">
-Software engineer OR backend developer jobs at Adobe in India</a><div>India</div></td></tr>
-<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=CARD1">
-<div>Backend Engineer</div><div>Globex</div><div>Pune, Maharashtra, India</div><div>via Shine</div><div>22 Oct</div><div>Full-time</div></a></td></tr>
-<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=CARD2">
-<div>Platform Engineer</div><div>Initech</div><div>Bengaluru, Karnataka, India</div><div>via LinkedIn</div></a></td></tr>
-<tr><td><a href="https://notifications.googleapis.com/email/redirect?t=EXPLORE">Explore jobs</a>
-<a href="https://notifications.googleapis.com/email/redirect?t=MANAGE">Manage alerts</a>
-<a href="https://notifications.googleapis.com/email/redirect?t=UNSUB">Unsubscribe</a></td></tr></table>"""
-
-
-def test_google_job_alert_cards_are_read_and_its_own_links_ignored():
-    jobs = parse_alert_html(GOOGLE_ALERT)
-    assert [(j.site, j.title, j.company, j.location) for j in jobs] == [
-        ("google", "Backend Engineer", "Globex", "Pune, Maharashtra, India"),
-        ("google", "Platform Engineer", "Initech", "Bengaluru, Karnataka, India")]
-    again = parse_alert_html(GOOGLE_ALERT.replace("CARD1", "OTHERTOKEN"))
-    assert again[0].job_id == jobs[0].job_id          # same job in a later email keeps its id despite a new redirect token
-
-
 NAUKRI_RECO = """<table><tr><td><a href="https://www.naukri.com/jd/job-listings-python-data-science-intern-blazop-remote-0-to-5-years-261126500733?xp=1&uid=1">
 <div>Python &amp; Data Science Intern</div><div>Blazop</div><div>3.8</div><div>No fixed duration</div><div>Internship</div></a></td></tr>
 <tr><td><a href="https://www.naukri.com/mnjuser/recommendedjobs">View All Recommendations</a></td></tr></table>"""
@@ -237,13 +217,6 @@ def test_emails_without_jobs_are_retried_later():
     a = JobMailAdapter(imap_factory=box); cfg(a)
     a.fetch("x", "", None)
     assert a.new_seen == {"<alert@x>"}                                              # the message email is not marked read
-
-
-def test_google_alert_links_keep_their_signature():
-    html = ('<a href="https://notifications.googleapis.com/email/redirect?t=AbC-1_x&amp;r=9&amp;s=SIG_99-z">'
-            '<div>Backend Engineer</div><div>Globex</div><div>Pune, India</div></a>')
-    j = parse_alert_html(html)[0]
-    assert j.url == "https://notifications.googleapis.com/email/redirect?t=AbC-1_x&r=9&s=SIG_99-z"   # was cut at "&": HTTP 400
 
 
 def test_relisted_job_updates_its_link(db):

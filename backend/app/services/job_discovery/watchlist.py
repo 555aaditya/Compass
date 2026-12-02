@@ -184,3 +184,5 @@ CAREER_LINKS = {
 
 # Sources that were switched off. Their company rows are disabled and jobs only they found are retired on the next scan.
 RETIRED_SOURCES = {"careerjet"}
+# sites inside the job-alert mailbox that were switched off (Google job alerts): their links are no longer read
+RETIRED_ALERT_SITES = {"google"}
