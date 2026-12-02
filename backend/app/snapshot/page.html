@@ -40,8 +40,10 @@ header h1{margin:0;font-size:22px;letter-spacing:-.01em}
 .toggle{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
 /* list */
 .list{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.row{display:grid;grid-template-columns:52px minmax(0,1fr) 170px 92px 150px;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) 170px 92px 150px;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
+.sort{border:0;background:none;padding:0;color:inherit;text-transform:inherit;letter-spacing:inherit;white-space:nowrap}
+.sort:hover,.sort.on{color:var(--text)}
 .row.head{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 16px;background:var(--bg)}
 .score{display:inline-grid;place-items:center;width:40px;height:28px;border-radius:7px;font-weight:700;font-size:13px}
 .excellent{background:#05966922;color:var(--green)}.strong{background:#2563eb22;color:var(--blue)}.moderate{background:#d9770622;color:var(--amber)}
@@ -117,7 +119,7 @@ const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},
   del(k){try{localStorage.removeItem(k)}catch{}}};
-let D=null, PW=null, minScore=55, marks=store.get("compass_marks",{}), pending=store.get("compass_pending",0);
+let D=null, PW=null, minScore=55, sort=store.get("compass_sort",{by:"score",dir:-1}), marks=store.get("compass_marks",{}), pending=store.get("compass_pending",0);
 if(!pending && store.get("compass_dirty",false)){pending=Math.max(1,Object.keys(marks).length);store.set("compass_pending",pending);store.del("compass_dirty")}  // changes made on the previous page
 
 async function key(pw,salt,iter){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
@@ -141,7 +143,9 @@ function draw(){
   const q=$("q").value.toLowerCase(), s=$("src").value, hide=$("hideApplied").checked;
   const rows=D.jobs.filter(j=>{const m=marks[j.key]||{};return !m.removed && j.score>=minScore && (!s||j.source.split(", ").includes(s))
     && !(hide&&m.applied) && (j.company+" "+j.title+" "+j.location).toLowerCase().includes(q)});
-  const head='<div class="row head"><div>Score</div><div>Role</div><div>Source</div><div>Found</div><div style="text-align:right">Actions</div></div>';
+  rows.sort((a,b)=>sort.by==="found"?sort.dir*a.found.localeCompare(b.found)||b.score-a.score:sort.dir*(a.score-b.score)||b.found.localeCompare(a.found));
+  const th=(by,text)=>`<div><button class="sort${sort.by===by?" on":""}" data-sort="${by}" title="Sort by ${text.toLowerCase()}">${text}${sort.by===by?(sort.dir<0?" ↓":" ↑"):""}</button></div>`;
+  const head=`<div class="row head">${th("score","Score")}<div>Role</div><div>Source</div>${th("found","Found")}<div style="text-align:right">Actions</div></div>`;
   $("list").innerHTML=head+(rows.length?rows.map(j=>{const m=marks[j.key]||{};return `<div class="row${m.applied?" applied":""}" data-k="${esc(j.key)}">
     <div><span class="score ${cls(j.score)}">${Math.round(j.score)}</span></div>
     <div class="role"><a href="${esc(j.apply_url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
@@ -158,7 +162,9 @@ function draw(){
 function mark(k,patch){marks[k]={...(marks[k]||{}),...patch,at:new Date().toISOString()};store.set("compass_marks",marks);
   pending++;store.set("compass_pending",pending);syncUI();draw()}
 function syncUI(){const b=$("sync");b.disabled=!pending;b.textContent=pending?`Sync ${pending}`:"Synced"}
-$("list").addEventListener("click",ev=>{const t=ev.target, k=t.closest(".row")?.dataset.k; if(!k) return;
+$("list").addEventListener("click",ev=>{const t=ev.target, by=t.dataset.sort;
+  if(by){sort={by,dir:sort.by===by?-sort.dir:-1};store.set("compass_sort",sort);draw();return}
+  const k=t.closest(".row")?.dataset.k; if(!k) return;
   if(t.dataset.act==="applied") mark(k,{applied:t.checked});
   if(t.dataset.act==="remove") mark(k,{removed:true})});
 
