@@ -33,8 +33,9 @@ class RemoteOkAdapter:
         for j in get_json(client, "https://remoteok.com/api"):
             if not isinstance(j, dict) or not j.get("position"):
                 continue
+            location = (j.get("location") or "").strip()
             out.append(RawJob(source=self.name, external_id=str(j.get("id", "")), title=j["position"], company=j.get("company", ""),
-                              url=j.get("url") or j.get("apply_url", ""), location=f"Remote - {j.get('location') or 'Worldwide'}",
+                              url=j.get("url") or j.get("apply_url", ""), location=f"Remote - {location}" if location else "Remote",
                               description_html=j.get("description", ""), description_text=html_to_text(j.get("description", "")),
                               posted_at=parse_dt(j.get("date")), remote_flag=True))
         return out

@@ -7,10 +7,12 @@ from sqlalchemy import select
 
 from app.models import Company, Job, Notification
 from app.services.candidate_profile.sync import sync_wiki
+from app.services.job_discovery.aggregators import RemoteOkAdapter
 from app.services.job_discovery.mail_intake import JobMailAdapter, message_jobs, parse_alert_html
 from app.services.job_discovery.scan import run_scan
 from app.services.job_discovery.search_apis import AdzunaAdapter, JoobleAdapter, JSearchAdapter
 from app.services.job_discovery.store import canonical_company, company_key
+from app.services.job_matching.eligibility import check_location
 from app.services.job_matching.preferences import Preferences
 
 LINKEDIN_HTML = """<html><body><table>
@@ -114,6 +116,23 @@ def client_for(routes):
                 return httpx.Response(200, json=body)
         return httpx.Response(404)
     return httpx.Client(transport=httpx.MockTransport(h))
+
+
+@pytest.mark.parametrize("location, description, expected", [
+    ("", "Applicants must live in the US.", "uncertain"),
+    (None, "Join our team.", "uncertain"),
+    ("   ", "Work from anywhere.", "yes"),
+    ("Worldwide", "", "yes"),
+    ("India", "", "yes"),
+    ("Canada", "Work from anywhere.", "no"),
+])
+def test_remoteok_requires_evidence_for_worldwide_roles(location, description, expected):
+    row = {"id": 1, "position": "Software Engineer", "location": location, "description": description}
+    with client_for({"remoteok.com/api": [row]}) as client:
+        job, = RemoteOkAdapter().fetch("Remote OK", "", client)
+    assert job.remote_flag is True
+    result, _ = check_location(job.location, job.description_text, "remote", Preferences())
+    assert result == expected
 
 
 def ready(adapter, **keys):
